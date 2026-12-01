@@ -123,6 +123,9 @@ public class PatientDTO {
 	@Schema(description = "Current anamnesis", maxLength = 255)
 	private String anamnesis;
 
+	@Schema(description = "Existing Code", example = "P-123", maxLength = 20)
+	private String existingCode;
+
 	@Schema(description = "Status", example = "I")
 	private PatientSTATUS status;
 
@@ -369,6 +372,14 @@ public class PatientDTO {
 
 	public void setFatherName(String fatherName) {
 		this.fatherName = fatherName;
+	}
+
+	public String getExistingCode() {
+		return existingCode;
+	}
+
+	public void setExistingCode(String existingCode) {
+		this.existingCode = existingCode;
 	}
 
 	public byte[] getBlobPhoto() {
