@@ -2446,6 +2446,51 @@ paths:
                 type: boolean
       security:
       - bearerAuth: []
+  /statistics:
+    post:
+      tags:
+      - Reports
+      summary: Launch a stat report
+      description: "Reports expecting fromdate/todate need inputValues.dateFrom and\
+        \ inputValues.dateTo (yyyy-MM-dd), reports expecting month/year need inputValues.month\
+        \ (1-12) and inputValues.year."
+      operationId: launchStatisticReport
+      parameters:
+      - name: format
+        in: query
+        description: "pdf (default), xlsx or xls"
+        required: false
+        schema:
+          type: string
+          default: pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportLauncherDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+            application/vnd.ms-excel:
+              schema:
+                type: string
+                format: byte
+            application/json:
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
   /sms:
     get:
       tags:
@@ -6331,11 +6376,11 @@ components:
           format: int32
           description: lock
           example: 0
+        opd:
+          type: boolean
         female:
           type: boolean
         male:
-          type: boolean
-        opd:
           type: boolean
         pharmacy:
           type: boolean
@@ -8183,6 +8228,59 @@ components:
       - quantity
       - refNo
       - type
+    ReportInputValuesDTO:
+      type: object
+      properties:
+        dateFrom:
+          type: string
+          format: date
+          description: "Start of the period, for the reports expecting fromdate/todate"
+          example: 2026-01-01
+        dateTo:
+          type: string
+          format: date
+          description: "End of the period, for the reports expecting fromdate/todate"
+          example: 2026-01-31
+        month:
+          type: integer
+          format: int32
+          description: "Month (1-12), for the reports expecting month/year"
+          example: 10
+        year:
+          type: integer
+          format: int32
+          description: "Year, for the reports expecting month/year"
+          example: 2026
+    ReportLauncherDTO:
+      type: object
+      properties:
+        folder:
+          type: string
+          description: Folder holding the compiled report
+          example: rpt_stat
+        fileName:
+          type: string
+          description: Name of the report file (without extension)
+          example: POI_ByAgeBySex
+        title:
+          type: string
+          description: Localized title of the report
+          example: Patients by age and sex
+          readOnly: true
+        userInputParameters:
+          type: array
+          description: Names of the parameters the user is expected to provide
+          example:
+          - month
+          - year
+          items:
+            type: string
+          readOnly: true
+        inputValues:
+          $ref: "#/components/schemas/ReportInputValuesDTO"
+          description: "Values filled in by the user to launch the report: dateFrom/dateTo\
+            \ for fromdate/todate, month/year for month/year"
+          writeOnly: true
     SmsDTO:
       type: object
       properties:
@@ -8331,14 +8429,17 @@ components:
           example: admin
         mustChangePassword:
           type: boolean
-          description: Whether the user must change the password before using the application
+          description: Whether the user must change the password before using the
+            application
         passwordExpired:
           type: boolean
-          description: Whether the password change is required because the password lease has expired
+          description: Whether the password change is required because the password
+            lease has expired
         passwordLeaseDays:
           type: integer
           format: int32
-          description: The configured password lease in days, when the lease policy is active
+          description: "The configured password lease in days, when the lease policy\
+            \ is active"
           example: 90
     LoginRequest:
       type: object
@@ -8354,33 +8455,6 @@ components:
       required:
       - password
       - username
-    ReportLauncherDTO:
-      type: object
-      properties:
-        folder:
-          type: string
-          description: Folder holding the compiled report
-          example: rpt_stat
-          readOnly: true
-        fileName:
-          type: string
-          description: Name of the report file (without extension)
-          example: POI_ByAgeBySex
-          readOnly: true
-        title:
-          type: string
-          description: Localized title of the report
-          example: Patients by age and sex
-          readOnly: true
-        userInputParameters:
-          type: array
-          description: Names of the parameters the user is expected to provide
-          example:
-          - month
-          - year
-          items:
-            type: string
-          readOnly: true
     PriceDTO:
       type: object
       description: Class representing a prices
