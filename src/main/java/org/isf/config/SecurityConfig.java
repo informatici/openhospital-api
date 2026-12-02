@@ -294,12 +294,11 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, "/pricesothers/**").hasAuthority("pricesothers.update")
 				.requestMatchers(HttpMethod.DELETE, "/pricesothers/**").hasAuthority("pricesothers.delete")
 				// reports
+				.requestMatchers(HttpMethod.POST, "/reports/statistics").hasAuthority("reports.read") // launching a stat report only reads data
 				.requestMatchers(HttpMethod.POST, "/reports/**").hasAuthority("reports.create")
 				.requestMatchers(HttpMethod.GET, "/reports/**").hasAnyAuthority("reports.read")
 				.requestMatchers(HttpMethod.PUT, "/reports/**").hasAuthority("reports.update")
 				.requestMatchers(HttpMethod.DELETE, "/reports/**").hasAuthority("reports.delete")
-				// launching a stat report only reads data
-				.requestMatchers(HttpMethod.POST, "/statistics").hasAuthority("reports.read")
 				// sms
 				.requestMatchers(HttpMethod.POST, "/sms/**").hasAuthority("sms.create")
 				.requestMatchers(HttpMethod.GET, "/sms/**").hasAnyAuthority("sms.read")

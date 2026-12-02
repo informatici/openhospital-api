@@ -145,7 +145,7 @@ public class ReportsController {
 	 * @return the generated file
 	 * @throws OHServiceException if the report is unknown, a value is missing or invalid, or the generation fails
 	 */
-	@PostMapping(value = "/statistics", consumes = MediaType.APPLICATION_JSON_VALUE,
+	@PostMapping(value = "/reports/statistics", consumes = MediaType.APPLICATION_JSON_VALUE,
 		produces = { MediaType.APPLICATION_PDF_VALUE, XLSX_MEDIA_TYPE, XLS_MEDIA_TYPE, MediaType.APPLICATION_JSON_VALUE })
 	@Operation(summary = "Launch a stat report",
 		description = "Reports expecting fromdate/todate need inputValues.dateFrom and inputValues.dateTo (yyyy-MM-dd), "

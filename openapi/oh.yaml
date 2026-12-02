@@ -2446,51 +2446,6 @@ paths:
                 type: boolean
       security:
       - bearerAuth: []
-  /statistics:
-    post:
-      tags:
-      - Reports
-      summary: Launch a stat report
-      description: "Reports expecting fromdate/todate need inputValues.dateFrom and\
-        \ inputValues.dateTo (yyyy-MM-dd), reports expecting month/year need inputValues.month\
-        \ (1-12) and inputValues.year."
-      operationId: launchStatisticReport
-      parameters:
-      - name: format
-        in: query
-        description: "pdf (default), xlsx or xls"
-        required: false
-        schema:
-          type: string
-          default: pdf
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReportLauncherDTO"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            application/pdf:
-              schema:
-                type: string
-                format: byte
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: byte
-            application/vnd.ms-excel:
-              schema:
-                type: string
-                format: byte
-            application/json:
-              schema:
-                type: string
-                format: byte
-      security:
-      - bearerAuth: []
   /sms:
     get:
       tags:
@@ -2564,6 +2519,51 @@ paths:
             application/json:
               schema:
                 type: boolean
+      security:
+      - bearerAuth: []
+  /reports/statistics:
+    post:
+      tags:
+      - Reports
+      summary: Launch a stat report
+      description: "Reports expecting fromdate/todate need inputValues.dateFrom and\
+        \ inputValues.dateTo (yyyy-MM-dd), reports expecting month/year need inputValues.month\
+        \ (1-12) and inputValues.year."
+      operationId: launchStatisticReport
+      parameters:
+      - name: format
+        in: query
+        description: "pdf (default), xlsx or xls"
+        required: false
+        schema:
+          type: string
+          default: pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportLauncherDTO"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+            application/vnd.ms-excel:
+              schema:
+                type: string
+                format: byte
+            application/json:
+              schema:
+                type: string
+                format: byte
       security:
       - bearerAuth: []
   /pricesothers:
@@ -8228,6 +8228,58 @@ components:
       - quantity
       - refNo
       - type
+    SmsDTO:
+      type: object
+      properties:
+        smsId:
+          type: integer
+          format: int32
+          description: SMS Id
+          example: 1
+        smsDate:
+          type: string
+          format: LocalDateTime
+          description: SMS Date
+          example: 2020-07-16T00:00:00
+        smsDateSched:
+          type: string
+          description: SMS scheduled date
+          example: 2020-07-28T00:00:00
+        smsNumber:
+          type: string
+          description: SMS target phone number
+          example: "+237671302313"
+          maxLength: 45
+        smsText:
+          type: string
+          description: SMS content text
+          example: Hi Mario.
+          maxLength: 160
+        smsDateSent:
+          type: string
+          description: SMS sent date
+          example: 2020-07-28T00:00:00
+        smsUser:
+          type: string
+          description: SMS user
+          example: Rosi
+          maxLength: 50
+        module:
+          type: string
+          description: SMS module name
+          example: OPD
+          maxLength: 45
+        moduleID:
+          type: string
+          description: SMS module Id
+          maxLength: 45
+      required:
+      - module
+      - smsDate
+      - smsDateSched
+      - smsNumber
+      - smsText
+      - smsUser
     ReportInputValuesDTO:
       type: object
       properties:
@@ -8281,58 +8333,6 @@ components:
           description: "Values filled in by the user to launch the report: dateFrom/dateTo\
             \ for fromdate/todate, month/year for month/year"
           writeOnly: true
-    SmsDTO:
-      type: object
-      properties:
-        smsId:
-          type: integer
-          format: int32
-          description: SMS Id
-          example: 1
-        smsDate:
-          type: string
-          format: LocalDateTime
-          description: SMS Date
-          example: 2020-07-16T00:00:00
-        smsDateSched:
-          type: string
-          description: SMS scheduled date
-          example: 2020-07-28T00:00:00
-        smsNumber:
-          type: string
-          description: SMS target phone number
-          example: "+237671302313"
-          maxLength: 45
-        smsText:
-          type: string
-          description: SMS content text
-          example: Hi Mario.
-          maxLength: 160
-        smsDateSent:
-          type: string
-          description: SMS sent date
-          example: 2020-07-28T00:00:00
-        smsUser:
-          type: string
-          description: SMS user
-          example: Rosi
-          maxLength: 50
-        module:
-          type: string
-          description: SMS module name
-          example: OPD
-          maxLength: 45
-        moduleID:
-          type: string
-          description: SMS module Id
-          maxLength: 45
-      required:
-      - module
-      - smsDate
-      - smsDateSched
-      - smsNumber
-      - smsText
-      - smsUser
     MovementWardDTO:
       type: object
       properties:

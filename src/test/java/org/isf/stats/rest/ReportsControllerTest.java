@@ -59,7 +59,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class ReportsControllerTest {
 
-	private static final String REQUEST = "/statistics";
+	private static final String REQUEST = "/reports/statistics";
 
 	private static final String PERIOD_REPORT = """
 					{
