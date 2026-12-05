@@ -123,7 +123,7 @@ public class PatientDTO {
 	@Schema(description = "Current anamnesis", maxLength = 255)
 	private String anamnesis;
 
-	@Schema(description = "Whether the patient has been anonymized (GDPR right to erasure)", accessMode = AccessMode.READ_ONLY)
+	@Schema(description = "Whether the patient has been anonymized", accessMode = AccessMode.READ_ONLY)
 	private boolean anonymized;
 
 	@Schema(description = "Status", example = "I")

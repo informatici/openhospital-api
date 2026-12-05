@@ -270,16 +270,15 @@ public class PatientController {
 	}
 
 	/**
-	 * Irreversibly anonymize the personal identification data of a {@link Patient} (GDPR Art. 17 — Right to
-	 * erasure). The clinical records are preserved for statistical use. Requires the {@code patient.anonymize}
-	 * permission.
+	 * Irreversibly anonymize the personal identification data of a {@link Patient}. The clinical records are
+	 * preserved for statistical use. Requires the {@code patient.anonymize} permission.
 	 *
 	 * @param code the code of the patient to anonymize.
 	 * @return {@code true} if the patient has been anonymized.
 	 * @throws OHServiceException When failed to anonymize the patient.
 	 */
 	@DeleteMapping(value = "/patients/{code}/personal-data")
-	@Operation(summary = "GDPR Art. 17 — Right to erasure. Irreversibly anonymize a patient's personal data.")
+	@Operation(summary = "Irreversibly anonymize a patient's personal data.")
 	public boolean anonymizePatient(@PathVariable int code) throws OHServiceException {
 		LOGGER.info("Anonymize personal data of patient code: '{}'.", code);
 		Patient patient = patientManager.getPatientById(code);
