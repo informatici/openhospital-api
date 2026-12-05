@@ -42,6 +42,7 @@ import org.isf.patient.mapper.PatientMapper;
 import org.isf.patient.model.Patient;
 import org.isf.shared.exceptions.OHAPIException;
 import org.isf.shared.pagination.Page;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PagedResponse;
@@ -303,6 +304,9 @@ public class PatientController {
 		try {
 			patientManager.mergePatient(mergedPatient, patient2);
 			return true;
+		} catch (OHDataValidationException validationException) {
+			// the reason the merge is refused (e.g. an anonymized patient) reaches the client
+			throw validationException;
 		} catch (OHServiceException serviceException) {
 			throw new OHAPIException(new OHExceptionMessage("Patients not merged."));
 		}
