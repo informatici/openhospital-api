@@ -72,6 +72,7 @@ import org.isf.shared.mapper.converter.BlobToByteArrayConverter;
 import org.isf.shared.mapper.converter.ByteArrayToBlobConverter;
 import org.isf.shared.mapper.mappings.PatientMapping;
 import org.isf.shared.pagination.Page;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PagedResponse;
@@ -639,6 +640,47 @@ class PatientControllerTest {
             .andExpect(status().isOk())
             .andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTOList))));
     }
+
+	@Test
+	void when_delete_personal_data_with_existent_code_then_anonymized_OK() throws Exception {
+		int code = 123;
+		Patient patient = new Patient();
+		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patient);
+		when(patientBrowserManagerMock.anonymizePatient(code)).thenReturn(patient);
+
+		this.mockMvc
+			.perform(delete("/patients/{code}/personal-data", code))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(content().string("true"));
+	}
+
+	@Test
+	void when_merge_an_anonymized_patient_then_BadRequest_with_the_reason() throws Exception {
+		Patient patient = PatientHelper.setup();
+		Patient anonymized = PatientHelper.setup();
+		when(patientBrowserManagerMock.getPatientById(1)).thenReturn(patient);
+		when(patientBrowserManagerMock.getPatientById(2)).thenReturn(anonymized);
+		doThrow(new OHDataValidationException(new OHExceptionMessage("An anonymized patient cannot be merged.")))
+			.when(patientBrowserManagerMock).mergePatient(patient, anonymized);
+
+		this.mockMvc
+			.perform(get("/patients/merge").param("mergedcode", "1").param("code2", "2"))
+			.andDo(log())
+			.andExpect(status().isBadRequest())
+			.andExpect(content().string(containsString("An anonymized patient cannot be merged.")));
+	}
+
+	@Test
+	void when_delete_personal_data_with_unexistent_code_then_NotFound() throws Exception {
+		int code = 123;
+		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(null);
+
+		this.mockMvc
+			.perform(delete("/patients/{code}/personal-data", code))
+			.andDo(log())
+			.andExpect(status().isNotFound());
+	}
 
 	/**
 	 * Test method for {@link PatientController#getPatient(int)}.
