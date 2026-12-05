@@ -26,11 +26,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.isf.OpenHospitalApiApplication;
 import org.isf.patient.manager.PatientBrowserManager;
 import org.isf.patient.model.Patient;
+import org.isf.patient.model.PatientNote;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -67,5 +72,25 @@ class PatientControllerSecurityTest {
 		mvc.perform(delete("/patients/{code}/personal-data", 123)).andExpect(status().isOk());
 
 		verify(patientBrowserManager).anonymizePatient(123);
+	}
+
+	@Test
+	@WithMockUser(username = "admin", authorities = {"patients.read"})
+	void when_get_notes_without_anonymize_authority_then_Forbidden() throws Exception {
+		mvc.perform(get("/patients/{code}/notes", 123)).andExpect(status().isForbidden());
+
+		verify(patientBrowserManager, never()).getPatientNotes(anyInt());
+	}
+
+	@Test
+	@WithMockUser(username = "admin", authorities = {"patient.anonymize"})
+	void when_get_notes_with_anonymize_authority_then_OK() throws Exception {
+		when(patientBrowserManager.getPatientNotes(123)).thenReturn(List.of(new PatientNote("admission", 7, null, "Call the son")));
+
+		mvc.perform(get("/patients/{code}/notes", 123))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].source").value("admission"))
+			.andExpect(jsonPath("$[0].recordId").value(7))
+			.andExpect(jsonPath("$[0].text").value("Call the son"));
 	}
 }

@@ -37,6 +37,7 @@ import org.isf.patadminissue.model.PatientAdminIssue;
 import org.isf.patconsensus.manager.PatientConsensusBrowserManager;
 import org.isf.patconsensus.model.PatientConsensus;
 import org.isf.patient.dto.PatientDTO;
+import org.isf.patient.dto.PatientNoteDTO;
 import org.isf.patient.manager.PatientBrowserManager;
 import org.isf.patient.mapper.PatientMapper;
 import org.isf.patient.model.Patient;
@@ -289,6 +290,21 @@ public class PatientController {
 
 		patientManager.anonymizePatient(code);
 		return true;
+	}
+
+	/**
+	 * Lists the non-empty notes of a {@link Patient} and of its records, which the anonymization does not change and the user
+	 * has to review by hand. Requires the {@code patient.anonymize} permission.
+	 *
+	 * @param code the code of the patient.
+	 * @return the notes of the patient, oldest first.
+	 * @throws OHServiceException When failed to read the notes.
+	 */
+	@GetMapping(value = "/patients/{code}/notes")
+	@Operation(summary = "The notes of a patient and of its records, to review by hand before the anonymization.")
+	public List<PatientNoteDTO> getPatientNotes(@PathVariable int code) throws OHServiceException {
+		LOGGER.info("Get the notes of patient code: '{}'.", code);
+		return patientManager.getPatientNotes(code).stream().map(PatientNoteDTO::from).toList();
 	}
 
 	@GetMapping(value = "/patients/merge")
