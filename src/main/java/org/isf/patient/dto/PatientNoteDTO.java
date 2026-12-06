@@ -29,7 +29,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "A non-empty note of a patient or of one of its records")
 public record PatientNoteDTO(
-	@Schema(description = "The kind of record holding the note", example = "admission") String source,
+	@Schema(description = "Where the note is", example = "ADMISSION") PatientNote.Source source,
 	@Schema(description = "The id of that record", example = "12") Integer recordId,
 	@Schema(description = "The date of that record", example = "2020-03-19T14:58:00") LocalDateTime date,
 	@Schema(description = "The note") String text) {
