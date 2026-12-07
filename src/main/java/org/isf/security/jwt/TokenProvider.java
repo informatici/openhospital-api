@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -47,6 +47,7 @@ import org.springframework.stereotype.Component;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
@@ -65,6 +66,8 @@ public class TokenProvider implements Serializable {
 
 	private static final String AUTHORITIES_KEY = "auth";
 
+	private static final String MUST_CHANGE_PASSWORD_KEY = "mustChangePassword";
+
 	private Key key;
 
 	private long tokenValidityInMilliseconds;
@@ -79,7 +82,7 @@ public class TokenProvider implements Serializable {
 	@PostConstruct
 	public void init() {
 		String secret = env.getProperty("jwt.token.secret");
-		LOGGER.debug("Initializing JWT key with secret: {}", secret);
+		LOGGER.debug("Initializing JWT signing key");
 		byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
 		this.key = Keys.hmacShaKeyFor(keyBytes);
 
@@ -134,6 +137,10 @@ public class TokenProvider implements Serializable {
 	}
 
 	public String generateJwtToken(Authentication authentication, boolean rememberMe) {
+		return generateJwtToken(authentication, rememberMe, false);
+	}
+
+	public String generateJwtToken(Authentication authentication, boolean rememberMe, boolean mustChangePassword) {
 		final String authorities = authentication.getAuthorities().stream()
 			.map(GrantedAuthority::getAuthority)
 			.collect(Collectors.joining(","));
@@ -146,13 +153,26 @@ public class TokenProvider implements Serializable {
 			validity = new Date(now + this.tokenValidityInMilliseconds);
 		}
 
-		return Jwts.builder()
+		JwtBuilder builder = Jwts.builder()
 			.setSubject(authentication.getName())
 			.claim(AUTHORITIES_KEY, authorities)
 			.setIssuedAt(new Date())
 			.signWith(key, SignatureAlgorithm.HS512)
-			.setExpiration(validity)
-			.compact();
+			.setExpiration(validity);
+
+		// OP-896: the claim is added only when the password must be changed, so regular tokens are unaffected
+		if (mustChangePassword) {
+			builder.claim(MUST_CHANGE_PASSWORD_KEY, true);
+		}
+
+		return builder.compact();
+	}
+
+	/**
+	 * Reads the must-change-password claim embedded for the client: the server never trusts it, {@link MustChangePasswordFilter} checks the database instead.
+	 */
+	public boolean getMustChangePasswordFromToken(String token) {
+		return Boolean.TRUE.equals(getClaimFromToken(token, claims -> claims.get(MUST_CHANGE_PASSWORD_KEY, Boolean.class)));
 	}
 
 	public String generateRefreshToken(Authentication authentication) {

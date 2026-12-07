@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.accounting.dto;
+
+import java.math.BigDecimal;
 
 import jakarta.validation.constraints.NotNull;
 
@@ -47,7 +49,7 @@ public class BillItemsDTO {
 
 	@NotNull
 	@Schema(description = "Item amount", example = "1000")
-	private double itemAmount;
+	private BigDecimal itemAmount;
 
 	@NotNull
 	@Schema(description = "Item quantity", example = "1")
@@ -88,7 +90,7 @@ public class BillItemsDTO {
 		return this.itemDescription;
 	}
 
-	public double getItemAmount() {
+	public BigDecimal getItemAmount() {
 		return this.itemAmount;
 	}
 
@@ -124,7 +126,7 @@ public class BillItemsDTO {
 		this.itemDescription = itemDescription;
 	}
 
-	public void setItemAmount(double itemAmount) {
+	public void setItemAmount(BigDecimal itemAmount) {
 		this.itemAmount = itemAmount;
 	}
 
