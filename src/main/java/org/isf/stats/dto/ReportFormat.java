@@ -21,18 +21,26 @@
  */
 package org.isf.stats.dto;
 
+import java.util.Locale;
+
 import org.isf.shared.exceptions.OHAPIException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
-import java.util.Locale;
-
 public enum ReportFormat {
 
 	PDF("pdf", MediaType.APPLICATION_PDF_VALUE),
-	XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-	XLS("xls", "application/vnd.ms-excel");
+	XLSX("xlsx", MediaTypes.XLSX),
+	XLS("xls", MediaTypes.XLS);
+
+	public static final String XLSX_MEDIA_TYPE = MediaTypes.XLSX;
+	public static final String XLS_MEDIA_TYPE = MediaTypes.XLS;
+
+	private static final class MediaTypes {
+		static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+		static final String XLS = "application/vnd.ms-excel";
+	}
 
 	private final String extension;
 	private final String mediaType;

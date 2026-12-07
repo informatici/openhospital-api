@@ -2546,24 +2546,20 @@ paths:
         required: true
       responses:
         "200":
-          description: OK
+          description: Report generated
           content:
             application/pdf:
               schema:
                 type: string
-                format: byte
+                format: binary
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
               schema:
                 type: string
-                format: byte
+                format: binary
             application/vnd.ms-excel:
               schema:
                 type: string
-                format: byte
-            application/json:
-              schema:
-                type: string
-                format: byte
+                format: binary
       security:
       - bearerAuth: []
   /pricesothers:
@@ -3895,12 +3891,12 @@ paths:
       operationId: printExamsListPdf
       responses:
         "200":
-          description: OK
+          description: Report generated
           content:
-            application/json:
+            application/pdf:
               schema:
                 type: string
-                format: byte
+                format: binary
       security:
       - bearerAuth: []
   /reports/diseases-list:
@@ -3910,12 +3906,12 @@ paths:
       operationId: printDiseasesListPdf
       responses:
         "200":
-          description: OK
+          description: Report generated
           content:
-            application/json:
+            application/pdf:
               schema:
                 type: string
-                format: byte
+                format: binary
       security:
       - bearerAuth: []
   /pricelists/prices:

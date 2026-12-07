@@ -28,8 +28,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.poi.util.IOUtils;
@@ -47,8 +45,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -73,10 +77,6 @@ public class ReportsController {
 
 	private final ReportLauncherMapper reportLauncherMapper;
 
-	private static final String XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-	private static final String XLS_MEDIA_TYPE = "application/vnd.ms-excel";
-
 	public ReportsController(JasperReportsManager reportsManager, ReportLauncherMapper reportLauncherMapper) {
 		this.reportsManager = reportsManager;
 		this.reportLauncherMapper = reportLauncherMapper;
@@ -92,12 +92,32 @@ public class ReportsController {
 		return reportLauncherMapper.map2DTOList(reportsManager.getReportsList());
 	}
 
-	@GetMapping("/reports/exams-list")
+	@GetMapping(value = "/reports/exams-list", produces = MediaType.APPLICATION_PDF_VALUE)
+	@ApiResponse(
+		responseCode = "200",
+		description = "Report generated",
+		content = {
+			@Content(
+				mediaType = MediaType.APPLICATION_PDF_VALUE,
+				schema = @Schema(type = "string", format = "binary")
+			)
+		}
+	)
 	public ResponseEntity<byte[]> printExamsListPdf(HttpServletRequest request) throws OHServiceException, IOException {
 		return getReport(reportsManager.getExamsListPdf(), request);
 	}
 
-	@GetMapping("/reports/diseases-list")
+	@GetMapping(value = "/reports/diseases-list", produces = MediaType.APPLICATION_PDF_VALUE)
+	@ApiResponse(
+		responseCode = "200",
+		description = "Report generated",
+		content = {
+			@Content(
+				mediaType = MediaType.APPLICATION_PDF_VALUE,
+				schema = @Schema(type = "string", format = "binary")
+			)
+		}
+	)
 	public ResponseEntity<byte[]> printDiseasesListPdf(HttpServletRequest request) throws OHServiceException, IOException {
 		return getReport(reportsManager.getDiseasesListPdf(), request);
 	}
@@ -146,10 +166,28 @@ public class ReportsController {
 	 * @throws OHServiceException if the report is unknown, a value is missing or invalid, or the generation fails
 	 */
 	@PostMapping(value = "/reports/statistics", consumes = MediaType.APPLICATION_JSON_VALUE,
-		produces = { MediaType.APPLICATION_PDF_VALUE, XLSX_MEDIA_TYPE, XLS_MEDIA_TYPE, MediaType.APPLICATION_JSON_VALUE })
+		produces = { MediaType.APPLICATION_PDF_VALUE, ReportFormat.XLSX_MEDIA_TYPE, ReportFormat.XLS_MEDIA_TYPE, MediaType.APPLICATION_JSON_VALUE })
 	@Operation(summary = "Launch a stat report",
 		description = "Reports expecting fromdate/todate need inputValues.dateFrom and inputValues.dateTo (yyyy-MM-dd), "
 			+ "reports expecting month/year need inputValues.month (1-12) and inputValues.year.")
+	@ApiResponse(
+		responseCode = "200",
+		description = "Report generated",
+		content = {
+			@Content(
+				mediaType = MediaType.APPLICATION_PDF_VALUE,
+				schema = @Schema(type = "string", format = "binary")
+			),
+			@Content(
+				mediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				schema = @Schema(type = "string", format = "binary")
+			),
+			@Content(
+				mediaType = "application/vnd.ms-excel",
+				schema = @Schema(type = "string", format = "binary")
+			)
+		}
+	)
 	public ResponseEntity<byte[]> launchStatisticReport(
 		@RequestBody ReportLauncherDTO reportDTO,
 		@Parameter(description = "pdf (default), xlsx or xls") @RequestParam(name = "format", defaultValue = "pdf") String format)
