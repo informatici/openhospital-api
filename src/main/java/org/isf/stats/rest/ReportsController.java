@@ -92,7 +92,7 @@ public class ReportsController {
 		return reportLauncherMapper.map2DTOList(reportsManager.getReportsList());
 	}
 
-	@GetMapping(value = "/reports/exams-list", produces = MediaType.APPLICATION_PDF_VALUE)
+	@GetMapping(value = "/reports/exams-list", produces = { MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE })
 	@ApiResponse(
 		responseCode = "200",
 		description = "Report generated",
@@ -107,7 +107,7 @@ public class ReportsController {
 		return getReport(reportsManager.getExamsListPdf(), request);
 	}
 
-	@GetMapping(value = "/reports/diseases-list", produces = MediaType.APPLICATION_PDF_VALUE)
+	@GetMapping(value = "/reports/diseases-list", produces = { MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE })
 	@ApiResponse(
 		responseCode = "200",
 		description = "Report generated",

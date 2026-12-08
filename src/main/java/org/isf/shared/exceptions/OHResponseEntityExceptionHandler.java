@@ -54,10 +54,35 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
         return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
     }
 
-    @ExceptionHandler(value = {OHReportException.class})
-    protected ResponseEntity<Object> handleReportException(OHReportException ex, Locale locale) {
-        return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
-    }
+	@ExceptionHandler(value = {OHReportException.class})
+	protected ResponseEntity<Object> handleReportException(OHReportException ex, Locale locale) {
+		if (isMissingReport(ex) || isMissingReportBundle(ex)) {
+			return buildResponseEntity(new OHAPIError(HttpStatus.NOT_FOUND, ex));
+		}
+		return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
+	}
+
+	private static boolean isMissingReport(Throwable ex) {
+		Throwable current = ex;
+		while (current != null) {
+			if (current instanceof java.io.FileNotFoundException) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
+	}
+
+	private static boolean isMissingReportBundle(Throwable ex) {
+		Throwable current = ex;
+		while (current != null) {
+			if (current instanceof java.util.MissingResourceException) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
+	}
 
     @ExceptionHandler(value = {OHInvalidSQLException.class})
     protected ResponseEntity<Object> handleInvalidSqlException(OHInvalidSQLException ex, Locale locale) {
