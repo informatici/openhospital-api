@@ -119,7 +119,9 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
         return buildResponseEntity(new OHAPIError(ex.getStatus(), ex));
     }
 
-    private ResponseEntity<Object> buildResponseEntity(OHAPIError apiError) {
-        return new ResponseEntity<>(apiError, apiError.getStatus());
-    }
+	private ResponseEntity<Object> buildResponseEntity(OHAPIError apiError) {
+		return ResponseEntity.status(apiError.getStatus())
+			.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+			.body(apiError);
+	}
 }

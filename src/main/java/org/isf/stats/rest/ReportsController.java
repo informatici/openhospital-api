@@ -103,6 +103,7 @@ public class ReportsController {
 			)
 		}
 	)
+	@ApiResponse(responseCode = "404", description = "Report template or resource bundle not found")
 	public ResponseEntity<byte[]> printExamsListPdf(HttpServletRequest request) throws OHServiceException, IOException {
 		return getReport(reportsManager.getExamsListPdf(), request);
 	}
@@ -118,6 +119,7 @@ public class ReportsController {
 			)
 		}
 	)
+	@ApiResponse(responseCode = "404", description = "Report template or resource bundle not found")
 	public ResponseEntity<byte[]> printDiseasesListPdf(HttpServletRequest request) throws OHServiceException, IOException {
 		return getReport(reportsManager.getDiseasesListPdf(), request);
 	}
