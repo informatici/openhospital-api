@@ -4163,6 +4163,26 @@ paths:
                   $ref: "#/components/schemas/PatientDTO"
       security:
       - bearerAuth: []
+  /patients/search/{existingCode}:
+    get:
+      tags:
+      - Patients
+      operationId: searchPatientByExistingCode
+      parameters:
+      - name: existingCode
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientDTO"
+      security:
+      - bearerAuth: []
   /patients/nextcode:
     get:
       tags:
@@ -6331,13 +6351,13 @@ components:
           format: int32
           description: lock
           example: 0
-        female:
-          type: boolean
-        male:
-          type: boolean
         opd:
           type: boolean
         pharmacy:
+          type: boolean
+        male:
+          type: boolean
+        female:
           type: boolean
       required:
       - beds
@@ -6507,6 +6527,11 @@ components:
           type: string
           description: Current anamnesis
           maxLength: 255
+        existingCode:
+          type: string
+          description: Existing Code
+          example: P-123
+          maxLength: 20
         status:
           type: string
           description: Status
@@ -8331,14 +8356,17 @@ components:
           example: admin
         mustChangePassword:
           type: boolean
-          description: Whether the user must change the password before using the application
+          description: Whether the user must change the password before using the
+            application
         passwordExpired:
           type: boolean
-          description: Whether the password change is required because the password lease has expired
+          description: Whether the password change is required because the password
+            lease has expired
         passwordLeaseDays:
           type: integer
           format: int32
-          description: The configured password lease in days, when the lease policy is active
+          description: "The configured password lease in days, when the lease policy\
+            \ is active"
           example: 90
     LoginRequest:
       type: object

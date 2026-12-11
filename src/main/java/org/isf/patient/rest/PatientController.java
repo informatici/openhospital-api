@@ -196,6 +196,24 @@ public class PatientController {
 		return withOpenAdministrativeIssues(patientMapper.map2DTOWS(patient, status));
 	}
 
+	@GetMapping(value = "/patients/search/{existingCode}")
+	public PatientDTO searchPatientByExistingCode(@PathVariable("existingCode") String existingCode) throws OHServiceException {
+		LOGGER.info("Get patient with existing Code: '{}'.", existingCode);
+		Patient patient = patientManager.getPatientByExistingCode(existingCode);
+		LOGGER.info("Patient retrieved: {}.", patient);
+		if (patient == null) {
+			throw new OHAPIException(new OHExceptionMessage("Patient not found."), HttpStatus.NOT_FOUND);
+		}
+
+		LOGGER.debug("AdmissionBrowserManager injected: {}.", admissionManager);
+		Admission admission = admissionManager.getCurrentAdmission(patient);
+		LOGGER.debug("Admission retrieved: {}.", admission);
+		Boolean status = admission != null;
+
+		return withOpenAdministrativeIssues(patientMapper.map2DTOWS(patient, status));
+	}
+
+
 	@GetMapping(value = "/patients/search")
 	public List<PatientDTO> searchPatient(
 		@RequestParam(value = "firstName", defaultValue = "", required = false) String firstName,
