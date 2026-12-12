@@ -21,6 +21,7 @@
  */
 package org.isf.shared.exceptions;
 
+import java.io.FileNotFoundException;
 import java.util.Locale;
 
 import org.isf.utils.exception.OHDBConnectionException;
@@ -39,6 +40,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.http.MediaType;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
@@ -65,7 +67,7 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
 	private static boolean isMissingReport(Throwable ex) {
 		Throwable current = ex;
 		while (current != null) {
-			if (current instanceof java.io.FileNotFoundException) {
+			if (current instanceof FileNotFoundException) {
 				return true;
 			}
 			current = current.getCause();
@@ -121,7 +123,7 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
 
 	private ResponseEntity<Object> buildResponseEntity(OHAPIError apiError) {
 		return ResponseEntity.status(apiError.getStatus())
-			.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+			.contentType(MediaType.APPLICATION_JSON)
 			.body(apiError);
 	}
 }
