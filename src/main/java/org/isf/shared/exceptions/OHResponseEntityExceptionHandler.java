@@ -21,6 +21,7 @@
  */
 package org.isf.shared.exceptions;
 
+import java.io.FileNotFoundException;
 import java.util.Locale;
 
 import org.isf.utils.exception.OHDBConnectionException;
@@ -39,6 +40,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.http.MediaType;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
@@ -54,10 +56,35 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
         return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
     }
 
-    @ExceptionHandler(value = {OHReportException.class})
-    protected ResponseEntity<Object> handleReportException(OHReportException ex, Locale locale) {
-        return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
-    }
+	@ExceptionHandler(value = {OHReportException.class})
+	protected ResponseEntity<Object> handleReportException(OHReportException ex, Locale locale) {
+		if (isMissingReport(ex) || isMissingReportBundle(ex)) {
+			return buildResponseEntity(new OHAPIError(HttpStatus.NOT_FOUND, ex));
+		}
+		return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
+	}
+
+	private static boolean isMissingReport(Throwable ex) {
+		Throwable current = ex;
+		while (current != null) {
+			if (current instanceof FileNotFoundException) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
+	}
+
+	private static boolean isMissingReportBundle(Throwable ex) {
+		Throwable current = ex;
+		while (current != null) {
+			if (current instanceof java.util.MissingResourceException) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
+	}
 
     @ExceptionHandler(value = {OHInvalidSQLException.class})
     protected ResponseEntity<Object> handleInvalidSqlException(OHInvalidSQLException ex, Locale locale) {
@@ -94,7 +121,9 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
         return buildResponseEntity(new OHAPIError(ex.getStatus(), ex));
     }
 
-    private ResponseEntity<Object> buildResponseEntity(OHAPIError apiError) {
-        return new ResponseEntity<>(apiError, apiError.getStatus());
-    }
+	private ResponseEntity<Object> buildResponseEntity(OHAPIError apiError) {
+		return ResponseEntity.status(apiError.getStatus())
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(apiError);
+	}
 }

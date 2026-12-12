@@ -23,6 +23,7 @@ package org.isf.stats.rest;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -32,20 +33,34 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.poi.util.IOUtils;
 import org.isf.shared.exceptions.OHAPIException;
 import org.isf.stat.dto.JasperReportResultDto;
+import org.isf.stat.dto.ReportLauncherDto;
 import org.isf.stat.manager.JasperReportsManager;
+import org.isf.stats.dto.ReportFormat;
 import org.isf.stats.dto.ReportLauncherDTO;
 import org.isf.stats.mapper.ReportLauncherMapper;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -54,6 +69,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @SecurityRequirement(name = "bearerAuth")
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 public class ReportsController {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(ReportsController.class);
 
 	private final JasperReportsManager reportsManager;
 
@@ -74,12 +91,34 @@ public class ReportsController {
 		return reportLauncherMapper.map2DTOList(reportsManager.getReportsList());
 	}
 
-	@GetMapping("/reports/exams-list")
+	@GetMapping(value = "/reports/exams-list", produces = { MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE })
+	@ApiResponse(
+		responseCode = "200",
+		description = "Report generated",
+		content = {
+			@Content(
+				mediaType = MediaType.APPLICATION_PDF_VALUE,
+				schema = @Schema(type = "string", format = "binary")
+			)
+		}
+	)
+	@ApiResponse(responseCode = "404", description = "Report template or resource bundle not found")
 	public ResponseEntity<byte[]> printExamsListPdf(HttpServletRequest request) throws OHServiceException, IOException {
 		return getReport(reportsManager.getExamsListPdf(), request);
 	}
 
-	@GetMapping("/reports/diseases-list")
+	@GetMapping(value = "/reports/diseases-list", produces = { MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE })
+	@ApiResponse(
+		responseCode = "200",
+		description = "Report generated",
+		content = {
+			@Content(
+				mediaType = MediaType.APPLICATION_PDF_VALUE,
+				schema = @Schema(type = "string", format = "binary")
+			)
+		}
+	)
+	@ApiResponse(responseCode = "404", description = "Report template or resource bundle not found")
 	public ResponseEntity<byte[]> printDiseasesListPdf(HttpServletRequest request) throws OHServiceException, IOException {
 		return getReport(reportsManager.getDiseasesListPdf(), request);
 	}
@@ -117,5 +156,93 @@ public class ReportsController {
 			.header(HttpHeaders.CONTENT_DISPOSITION,
 				"attachment; filename=\"" + resource.getFilename() + '"')
 			.body(out);
+	}
+
+	/**
+	 * Generates a stat report and returns it as a file to download.
+	 *
+	 * @param reportDTO the report to launch, as listed by {@code GET /reports}, with the values filled in by the user in {@code inputValues}
+	 * @param format the format of the file: {@code pdf}, {@code xlsx} or {@code xls}
+	 * @return the generated file
+	 * @throws OHServiceException if the report is unknown, a value is missing or invalid, or the generation fails
+	 */
+	@PostMapping(value = "/reports/statistics", consumes = MediaType.APPLICATION_JSON_VALUE,
+		produces = { MediaType.APPLICATION_PDF_VALUE, ReportFormat.XLSX_MEDIA_TYPE, ReportFormat.XLS_MEDIA_TYPE, MediaType.APPLICATION_JSON_VALUE })
+	@Operation(summary = "Launch a stat report",
+		description = "Reports expecting fromdate/todate need inputValues.dateFrom and inputValues.dateTo (yyyy-MM-dd), "
+			+ "reports expecting month/year need inputValues.month (1-12) and inputValues.year.")
+	@ApiResponse(
+		responseCode = "200",
+		description = "Report generated",
+		content = {
+			@Content(
+				mediaType = MediaType.APPLICATION_PDF_VALUE,
+				schema = @Schema(type = "string", format = "binary")
+			),
+			@Content(
+				mediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				schema = @Schema(type = "string", format = "binary")
+			),
+			@Content(
+				mediaType = "application/vnd.ms-excel",
+				schema = @Schema(type = "string", format = "binary")
+			)
+		}
+	)
+	public ResponseEntity<byte[]> launchStatisticReport(
+		@RequestBody ReportLauncherDTO reportDTO,
+		@Parameter(description = "pdf (default), xlsx or xls") @RequestParam(name = "format", defaultValue = "pdf") String format)
+		throws OHServiceException {
+		ReportFormat reportFormat = ReportFormat.of(format);
+		ReportLauncherDto report = reportLauncherMapper.map2Model(reportDTO);
+		if (reportsManager.getReport(report.getFolder(), report.getFileName()) == null) {
+			throw new OHAPIException(new OHExceptionMessage("Report not found."), HttpStatus.NOT_FOUND);
+		}
+
+		String downloadName = report.getFileName() + '.' + reportFormat.getExtension();
+		if (reportFormat == ReportFormat.PDF) {
+			JasperReportResultDto result = reportsManager.getReportPdf(report);
+			return file(readFile(Path.of(result.getFilename())), reportFormat, downloadName);
+		}
+
+		Path exportFile = null;
+		try {
+			exportFile = Files.createTempFile("oh-statistics-", '.' + reportFormat.getExtension());
+			reportsManager.getReportExcel(report, exportFile.toString());
+			return file(readFile(exportFile), reportFormat, downloadName);
+		} catch (IOException e) {
+			LOGGER.error("Unable to create the Excel file of report {}", report.getFileName(), e);
+			throw new OHAPIException(new OHExceptionMessage("Failed to generate the report."), HttpStatus.INTERNAL_SERVER_ERROR);
+		} finally {
+			deleteQuietly(exportFile);
+		}
+	}
+
+	private static byte[] readFile(Path file) throws OHAPIException {
+		try {
+			return Files.readAllBytes(file);
+		} catch (IOException e) {
+			LOGGER.error("Unable to read the generated report {}", file, e);
+			throw new OHAPIException(new OHExceptionMessage("Failed to generate the report."), HttpStatus.INTERNAL_SERVER_ERROR);
+		}
+	}
+
+	private static ResponseEntity<byte[]> file(byte[] content, ReportFormat format, String filename) {
+		return ResponseEntity.ok()
+			.contentType(MediaType.parseMediaType(format.getMediaType()))
+			.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+			.contentLength(content.length)
+			.body(content);
+	}
+
+	private static void deleteQuietly(Path file) {
+		if (file == null) {
+			return;
+		}
+		try {
+			Files.deleteIfExists(file);
+		} catch (IOException e) {
+			LOGGER.warn("Unable to delete the temporary file {}", file);
+		}
 	}
 }

@@ -23,17 +23,20 @@ package org.isf.stats.dto;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * Describes a stat report that can be launched by the user.
+ * Describes a stat report that can be launched by the user. To launch it ({@code POST /statistics}), the report is identified by its {@code folder} and
+ * {@code fileName} and the values filled in by the user are given in {@code inputValues}.
  */
 public class ReportLauncherDTO {
 
-	@Schema(description = "Folder holding the compiled report", example = "rpt_stat", accessMode = Schema.AccessMode.READ_ONLY)
+	@Schema(description = "Folder holding the compiled report", example = "rpt_stat")
 	private String folder;
 
-	@Schema(description = "Name of the report file (without extension)", example = "POI_ByAgeBySex", accessMode = Schema.AccessMode.READ_ONLY)
+	@Schema(description = "Name of the report file (without extension)", example = "POI_ByAgeBySex")
 	private String fileName;
 
 	@Schema(description = "Localized title of the report", example = "Patients by age and sex", accessMode = Schema.AccessMode.READ_ONLY)
@@ -42,6 +45,11 @@ public class ReportLauncherDTO {
 	@Schema(description = "Names of the parameters the user is expected to provide", example = "[\"month\", \"year\"]",
 					accessMode = Schema.AccessMode.READ_ONLY)
 	private List<String> userInputParameters;
+
+	@Schema(description = "Values filled in by the user to launch the report: dateFrom/dateTo for fromdate/todate, month/year for month/year",
+					accessMode = Schema.AccessMode.WRITE_ONLY)
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	private ReportInputValuesDTO inputValues;
 
 	public String getFolder() {
 		return folder;
@@ -73,5 +81,13 @@ public class ReportLauncherDTO {
 
 	public void setUserInputParameters(List<String> userInputParameters) {
 		this.userInputParameters = userInputParameters;
+	}
+
+	public ReportInputValuesDTO getInputValues() {
+		return inputValues;
+	}
+
+	public void setInputValues(ReportInputValuesDTO inputValues) {
+		this.inputValues = inputValues;
 	}
 }
