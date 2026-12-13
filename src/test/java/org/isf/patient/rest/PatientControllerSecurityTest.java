@@ -85,12 +85,16 @@ class PatientControllerSecurityTest {
 	@Test
 	@WithMockUser(username = "admin", authorities = {"patient.anonymize"})
 	void when_get_notes_with_anonymize_authority_then_OK() throws Exception {
-		when(patientBrowserManager.getPatientNotes(123)).thenReturn(List.of(new PatientNote(PatientNote.Source.ADMISSION, 7, null, "Call the son")));
+		when(patientBrowserManager.getPatientNotes(123)).thenReturn(List.of(new PatientNote(PatientNote.Source.ADMISSION, 7, null, "Call the son"),
+			new PatientNote(PatientNote.Source.ANAMNESIS, 8, null, "Penicillin", PatientNote.Field.PAT_ALLERGY)));
 
 		mvc.perform(get("/patients/{code}/notes", 123))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[0].source").value("ADMISSION"))
 			.andExpect(jsonPath("$[0].recordId").value(7))
-			.andExpect(jsonPath("$[0].text").value("Call the son"));
+			.andExpect(jsonPath("$[0].text").value("Call the son"))
+			.andExpect(jsonPath("$[0].field").doesNotExist())
+			.andExpect(jsonPath("$[1].source").value("ANAMNESIS"))
+			.andExpect(jsonPath("$[1].field").value("PAT_ALLERGY"));
 	}
 }

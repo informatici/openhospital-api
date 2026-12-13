@@ -32,9 +32,10 @@ public record PatientNoteDTO(
 	@Schema(description = "Where the note is", example = "ADMISSION") PatientNote.Source source,
 	@Schema(description = "The id of that record", example = "12") Integer recordId,
 	@Schema(description = "The date of that record", example = "2020-03-19T14:58:00") LocalDateTime date,
-	@Schema(description = "The note") String text) {
+	@Schema(description = "The note") String text,
+	@Schema(description = "The field of the record that holds the note, only for the anamnesis", example = "PAT_ALLERGY") PatientNote.Field field) {
 
 	public static PatientNoteDTO from(PatientNote note) {
-		return new PatientNoteDTO(note.source(), note.recordId(), note.date(), note.text());
+		return new PatientNoteDTO(note.source(), note.recordId(), note.date(), note.text(), note.field());
 	}
 }
