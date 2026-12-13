@@ -86,7 +86,7 @@ class OHErrorResponsesTest {
 		// the message is the one of the core: the tests have no message bundle, so it comes as its key
 		mvc.perform(post("/examtypes").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new ExamTypeDTO("ER", "Same code"))))
 			.andDo(log())
-			.andExpect(status().isInternalServerError())
+			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.message").value("angal.common.thecodeisalreadyinuse.msg"))
 			.andExpect(content().string(not(containsString("OH_EXAMTYPE"))))
 			.andExpect(content().string(not(containsString("Exception"))))

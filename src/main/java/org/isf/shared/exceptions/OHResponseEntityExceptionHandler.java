@@ -85,7 +85,7 @@ public class OHResponseEntityExceptionHandler extends ResponseEntityExceptionHan
 
     @ExceptionHandler(value = {OHDataIntegrityViolationException.class})
     protected ResponseEntity<Object> handleDataIntegrityViolationException(OHDataIntegrityViolationException ex, Locale locale) {
-        return buildResponseEntity(new OHAPIError(HttpStatus.INTERNAL_SERVER_ERROR, ex));
+        return buildResponseEntity(new OHAPIError(HttpStatus.CONFLICT, ex));
     }
 
     @ExceptionHandler(value = {OHDataLockFailureException.class})
