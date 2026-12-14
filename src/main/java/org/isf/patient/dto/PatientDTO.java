@@ -26,6 +26,7 @@ import java.util.List;
 
 import jakarta.validation.constraints.NotNull;
 
+import jakarta.validation.constraints.Size;
 import org.isf.patadminissue.dto.PatientAdminIssueDTO;
 
 import com.drew.lang.annotations.Nullable;
@@ -123,8 +124,13 @@ public class PatientDTO {
 	@Schema(description = "Current anamnesis", maxLength = 255)
 	private String anamnesis;
 
-	@Schema(description = "Existing Code", example = "P-123", maxLength = 20)
-	private String existingCode;
+	@Schema(description = "Whether the patient has been anonymized", accessMode = AccessMode.READ_ONLY)
+	private boolean anonymized;
+
+	@Nullable
+	@Size(max = 20)
+	@Schema(description = "Identifier", example = "P-123", maxLength = 20)
+	private String identifier;
 
 	@Schema(description = "Status", example = "I")
 	private PatientSTATUS status;
@@ -200,6 +206,14 @@ public class PatientDTO {
 	@Schema(accessMode = AccessMode.READ_ONLY)
 	public int getHashCode() {
 		return hashCode;
+	}
+
+	public boolean isAnonymized() {
+		return anonymized;
+	}
+
+	public void setAnonymized(boolean anonymized) {
+		this.anonymized = anonymized;
 	}
 
 	public String getFirstName() {
@@ -374,12 +388,12 @@ public class PatientDTO {
 		this.fatherName = fatherName;
 	}
 
-	public String getExistingCode() {
-		return existingCode;
+	public String getIdentifier() {
+		return identifier;
 	}
 
-	public void setExistingCode(String existingCode) {
-		this.existingCode = existingCode;
+	public void setIdentifier(String identifier) {
+		this.identifier = identifier;
 	}
 
 	public byte[] getBlobPhoto() {
