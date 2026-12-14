@@ -87,8 +87,9 @@ public class ReportsController {
 	 * @return the available reports
 	 */
 	@GetMapping("/reports")
-	public List<ReportLauncherDTO> getReportsList() {
-		return reportLauncherMapper.map2DTOList(reportsManager.getReportsList());
+	public List<ReportLauncherDTO> getReportsList(
+		@Parameter(description = "Report language tag (defaults to server language)", example = "en") @RequestParam(name = "lang", required = false) String lang) {
+		return reportLauncherMapper.map2DTOList(reportsManager.getReportsList(lang));
 	}
 
 	@GetMapping(value = "/reports/exams-list", produces = { MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE })
@@ -103,8 +104,10 @@ public class ReportsController {
 		}
 	)
 	@ApiResponse(responseCode = "404", description = "Report template or resource bundle not found")
-	public ResponseEntity<byte[]> printExamsListPdf(HttpServletRequest request) throws OHServiceException, IOException {
-		return getReport(reportsManager.getExamsListPdf(), request);
+	public ResponseEntity<byte[]> printExamsListPdf(
+		@Parameter(description = "Report language tag (defaults to server language)", example = "en") @RequestParam(name = "lang", required = false) String lang,
+		HttpServletRequest request) throws OHServiceException, IOException {
+		return getReport(reportsManager.getExamsListPdf(lang), request);
 	}
 
 	@GetMapping(value = "/reports/diseases-list", produces = { MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE })
@@ -119,8 +122,10 @@ public class ReportsController {
 		}
 	)
 	@ApiResponse(responseCode = "404", description = "Report template or resource bundle not found")
-	public ResponseEntity<byte[]> printDiseasesListPdf(HttpServletRequest request) throws OHServiceException, IOException {
-		return getReport(reportsManager.getDiseasesListPdf(), request);
+	public ResponseEntity<byte[]> printDiseasesListPdf(
+		@Parameter(description = "Report language tag (defaults to server language)", example = "en") @RequestParam(name = "lang", required = false) String lang,
+		HttpServletRequest request) throws OHServiceException, IOException {
+		return getReport(reportsManager.getDiseasesListPdf(lang), request);
 	}
 
 	private ResponseEntity<byte[]> getReport(
@@ -191,24 +196,25 @@ public class ReportsController {
 	)
 	public ResponseEntity<byte[]> launchStatisticReport(
 		@RequestBody ReportLauncherDTO reportDTO,
-		@Parameter(description = "pdf (default), xlsx or xls") @RequestParam(name = "format", defaultValue = "pdf") String format)
+		@Parameter(description = "pdf (default), xlsx or xls") @RequestParam(name = "format", defaultValue = "pdf") String format,
+		@Parameter(description = "Report language tag (defaults to server language)", example = "en") @RequestParam(name = "lang", required = false) String lang)
 		throws OHServiceException {
 		ReportFormat reportFormat = ReportFormat.of(format);
 		ReportLauncherDto report = reportLauncherMapper.map2Model(reportDTO);
-		if (reportsManager.getReport(report.getFolder(), report.getFileName()) == null) {
+		if (reportsManager.getReport(report.getFolder(), report.getFileName(), lang) == null) {
 			throw new OHAPIException(new OHExceptionMessage("Report not found."), HttpStatus.NOT_FOUND);
 		}
 
 		String downloadName = report.getFileName() + '.' + reportFormat.getExtension();
 		if (reportFormat == ReportFormat.PDF) {
-			JasperReportResultDto result = reportsManager.getReportPdf(report);
+			JasperReportResultDto result = reportsManager.getReportPdf(report, lang);
 			return file(readFile(Path.of(result.getFilename())), reportFormat, downloadName);
 		}
 
 		Path exportFile = null;
 		try {
 			exportFile = Files.createTempFile("oh-statistics-", '.' + reportFormat.getExtension());
-			reportsManager.getReportExcel(report, exportFile.toString());
+			reportsManager.getReportExcel(report, exportFile.toString(), lang);
 			return file(readFile(exportFile), reportFormat, downloadName);
 		} catch (IOException e) {
 			LOGGER.error("Unable to create the Excel file of report {}", report.getFileName(), e);

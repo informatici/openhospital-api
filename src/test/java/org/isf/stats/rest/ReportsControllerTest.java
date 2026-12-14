@@ -117,7 +117,7 @@ class ReportsControllerTest {
 		String request = "/reports";
 
 		ReportLauncherDto report = new ReportLauncherDto("rpt_stat", "POI_ByAgeBySex", "Patients by age and sex", List.of("month", "year"));
-		when(reportsManagerMock.getReportsList()).thenReturn(List.of(report));
+		when(reportsManagerMock.getReportsList(null)).thenReturn(List.of(report));
 
 		this.mockMvc
 			.perform(get(request))
@@ -128,6 +128,20 @@ class ReportsControllerTest {
 			.andExpect(jsonPath("$[0].title").value("Patients by age and sex"))
 			.andExpect(jsonPath("$[0].userInputParameters[0]").value("month"))
 			.andExpect(jsonPath("$[0].userInputParameters[1]").value("year"));
+
+		verify(reportsManagerMock).getReportsList(null);
+	}
+
+	@Test
+	void testGetReportsList_withLang_200() throws Exception {
+		when(reportsManagerMock.getReportsList("it")).thenReturn(List.of());
+
+		this.mockMvc
+			.perform(get("/reports").param("lang", "it"))
+			.andDo(log())
+			.andExpect(status().isOk());
+
+		verify(reportsManagerMock).getReportsList("it");
 	}
 
 	@Test
@@ -146,8 +160,8 @@ class ReportsControllerTest {
 	@Test
 	void testLaunchStatisticReport_pdf_200() throws Exception {
 		Path pdf = Files.writeString(tempDir.resolve("hmis108_cover.pdf"), "%PDF-1.4");
-		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover")).thenReturn(launchableReport("hmis108_cover", "fromdate", "todate"));
-		when(reportsManagerMock.getReportPdf(any(ReportLauncherDto.class))).thenReturn(new JasperReportResultDto(null, "hmis108_cover.jasper", pdf.toString()));
+		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover", null)).thenReturn(launchableReport("hmis108_cover", "fromdate", "todate"));
+		when(reportsManagerMock.getReportPdf(any(ReportLauncherDto.class), eq(null))).thenReturn(new JasperReportResultDto(null, "hmis108_cover.jasper", pdf.toString()));
 
 		this.mockMvc
 			.perform(post(REQUEST).contentType(MediaType.APPLICATION_JSON).content(PERIOD_REPORT))
@@ -159,7 +173,7 @@ class ReportsControllerTest {
 
 		// the values filled in by the user reach the manager
 		ArgumentCaptor<ReportLauncherDto> launched = ArgumentCaptor.forClass(ReportLauncherDto.class);
-		verify(reportsManagerMock).getReportPdf(launched.capture());
+		verify(reportsManagerMock).getReportPdf(launched.capture(), eq(null));
 		assertThat(launched.getValue().getFolder()).isEqualTo("rpt_extra");
 		assertThat(launched.getValue().getFileName()).isEqualTo("hmis108_cover");
 		assertThat(launched.getValue().getInputValues().getDateFrom()).isEqualTo(LocalDate.of(2026, 1, 1));
@@ -168,10 +182,10 @@ class ReportsControllerTest {
 
 	@Test
 	void testLaunchStatisticReport_excel_200() throws Exception {
-		when(reportsManagerMock.getReport("rpt_extra", "hmis108_adm_by_diagnosisOut"))
+		when(reportsManagerMock.getReport("rpt_extra", "hmis108_adm_by_diagnosisOut", null))
 			.thenReturn(launchableReport("hmis108_adm_by_diagnosisOut", "year", "month"));
 		doAnswer(invocation -> Files.writeString(Path.of(invocation.<String>getArgument(1)), "excel content"))
-			.when(reportsManagerMock).getReportExcel(any(ReportLauncherDto.class), anyString());
+			.when(reportsManagerMock).getReportExcel(any(ReportLauncherDto.class), anyString(), eq(null));
 
 		this.mockMvc
 			.perform(post(REQUEST).param("format", "xlsx").contentType(MediaType.APPLICATION_JSON).content(MONTHLY_REPORT))
@@ -183,7 +197,7 @@ class ReportsControllerTest {
 
 		ArgumentCaptor<ReportLauncherDto> launched = ArgumentCaptor.forClass(ReportLauncherDto.class);
 		ArgumentCaptor<String> exportFile = ArgumentCaptor.forClass(String.class);
-		verify(reportsManagerMock).getReportExcel(launched.capture(), exportFile.capture());
+		verify(reportsManagerMock).getReportExcel(launched.capture(), exportFile.capture(), eq(null));
 		assertThat(launched.getValue().getInputValues().getMonth()).isEqualTo(10);
 		assertThat(launched.getValue().getInputValues().getYear()).isEqualTo(2026);
 		// the temporary Excel file is removed once sent
@@ -192,14 +206,14 @@ class ReportsControllerTest {
 
 	@Test
 	void testLaunchStatisticReport_unknownReport_404() throws Exception {
-		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover")).thenReturn(null);
+		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover", null)).thenReturn(null);
 
 		this.mockMvc
 			.perform(post(REQUEST).contentType(MediaType.APPLICATION_JSON).content(PERIOD_REPORT))
 			.andDo(log())
 			.andExpect(status().isNotFound());
 
-		verify(reportsManagerMock, never()).getReportPdf(any(ReportLauncherDto.class));
+		verify(reportsManagerMock, never()).getReportPdf(any(ReportLauncherDto.class), any());
 	}
 
 	@Test
@@ -209,13 +223,13 @@ class ReportsControllerTest {
 			.andDo(log())
 			.andExpect(status().isBadRequest());
 
-		verify(reportsManagerMock, never()).getReport(anyString(), anyString());
+		verify(reportsManagerMock, never()).getReport(anyString(), anyString(), any());
 	}
 
 	@Test
 	void testLaunchStatisticReport_invalidValues_400() throws Exception {
-		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover")).thenReturn(launchableReport("hmis108_cover", "fromdate", "todate"));
-		when(reportsManagerMock.getReportPdf(any(ReportLauncherDto.class)))
+		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover", null)).thenReturn(launchableReport("hmis108_cover", "fromdate", "todate"));
+		when(reportsManagerMock.getReportPdf(any(ReportLauncherDto.class), eq(null)))
 			.thenThrow(new OHDataValidationException(new OHExceptionMessage("Date From cannot be after Date To.")));
 
 		this.mockMvc
@@ -224,7 +238,51 @@ class ReportsControllerTest {
 			.andExpect(status().isBadRequest())
 			.andExpect(content().string(containsString("Date From cannot be after Date To.")));
 
-		verify(reportsManagerMock).getReport(eq("rpt_extra"), eq("hmis108_cover"));
+		verify(reportsManagerMock).getReport(eq("rpt_extra"), eq("hmis108_cover"), eq(null));
+	}
+
+
+	@Test
+	void testLaunchStatisticReport_withLang_200() throws Exception {
+		Path pdf = Files.writeString(tempDir.resolve("hmis108_cover.pdf"), "%PDF-1.4");
+		when(reportsManagerMock.getReport("rpt_extra", "hmis108_cover", "fr")).thenReturn(launchableReport("hmis108_cover", "fromdate", "todate"));
+		when(reportsManagerMock.getReportPdf(any(ReportLauncherDto.class), eq("fr"))).thenReturn(new JasperReportResultDto(null, "hmis108_cover.jasper", pdf.toString()));
+
+		this.mockMvc
+			.perform(post(REQUEST).param("lang", "fr").contentType(MediaType.APPLICATION_JSON).content(PERIOD_REPORT))
+			.andDo(log())
+			.andExpect(status().isOk());
+
+		verify(reportsManagerMock).getReport(eq("rpt_extra"), eq("hmis108_cover"), eq("fr"));
+		verify(reportsManagerMock).getReportPdf(any(ReportLauncherDto.class), eq("fr"));
+	}
+
+	@Test
+	void testPrintExamsListPdf_withLang_200() throws Exception {
+		Path pdf = Files.writeString(tempDir.resolve("examslist.pdf"), "%PDF-1.4");
+		when(reportsManagerMock.getExamsListPdf("it")).thenReturn(new JasperReportResultDto(null, "examslist.jasper", pdf.toString()));
+
+		this.mockMvc
+			.perform(get("/reports/exams-list").param("lang", "it").accept(MediaType.APPLICATION_PDF))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+		verify(reportsManagerMock).getExamsListPdf("it");
+	}
+
+	@Test
+	void testPrintDiseasesListPdf_withLang_200() throws Exception {
+		Path pdf = Files.writeString(tempDir.resolve("diseaseslist.pdf"), "%PDF-1.4");
+		when(reportsManagerMock.getDiseasesListPdf("it")).thenReturn(new JasperReportResultDto(null, "diseaseslist.jasper", pdf.toString()));
+
+		this.mockMvc
+			.perform(get("/reports/diseases-list").param("lang", "it").accept(MediaType.APPLICATION_PDF))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+		verify(reportsManagerMock).getDiseasesListPdf("it");
 	}
 
 	private static ReportLauncherDto launchableReport(String fileName, String... parameters) {
