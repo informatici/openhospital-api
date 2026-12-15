@@ -6420,13 +6420,13 @@ components:
           format: int32
           description: lock
           example: 0
-        pharmacy:
-          type: boolean
-        female:
+        opd:
           type: boolean
         male:
           type: boolean
-        opd:
+        female:
+          type: boolean
+        pharmacy:
           type: boolean
       required:
       - beds
