@@ -199,6 +199,23 @@ public class PatientController {
 		return withOpenAdministrativeIssues(patientMapper.map2DTOWS(patient, status));
 	}
 
+	@GetMapping(value = "/patients/search/{identifier}")
+	public List<PatientDTO> searchPatientByIdentifier(@PathVariable("identifier") String identifier) throws OHServiceException {
+		LOGGER.info("Get patient with existing Code: '{}'.", identifier);
+		List<Patient> patientList = patientManager.getPatientByIdentifier(identifier);
+
+		return withOpenAdministrativeIssues(patientList.stream().map(patient -> {
+			Admission admission = admissionManager.getCurrentAdmission(patient);
+			Boolean status = admission != null;
+			return patientMapper.map2DTOWS(patient, status);
+		}).toList());
+	}
+
+	@GetMapping(value = "/patients/search/existing/{identifier}")
+	public boolean isPatientIdentifierPresent(@PathVariable String identifier) throws OHServiceException {
+		return patientManager.isPatientIdentifierPresent(identifier);
+	}
+
 	@GetMapping(value = "/patients/search")
 	public List<PatientDTO> searchPatient(
 		@RequestParam(value = "firstName", defaultValue = "", required = false) String firstName,

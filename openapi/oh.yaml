@@ -4188,6 +4188,48 @@ paths:
                   $ref: "#/components/schemas/PatientDTO"
       security:
       - bearerAuth: []
+  /patients/search/{identifier}:
+    get:
+      tags:
+      - Patients
+      operationId: searchPatientByIdentifier
+      parameters:
+      - name: identifier
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PatientDTO"
+      security:
+      - bearerAuth: []
+  /patients/search/existing/{identifier}:
+    get:
+      tags:
+      - Patients
+      operationId: isPatientIdentifierPresent
+      parameters:
+      - name: identifier
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: boolean
+      security:
+      - bearerAuth: []
   /patients/nextcode:
     get:
       tags:
@@ -6378,11 +6420,11 @@ components:
           format: int32
           description: lock
           example: 0
-        female:
+        opd:
           type: boolean
         male:
           type: boolean
-        opd:
+        female:
           type: boolean
         pharmacy:
           type: boolean
@@ -6558,6 +6600,12 @@ components:
           type: boolean
           description: Whether the patient has been anonymized
           readOnly: true
+        identifier:
+          type: string
+          description: Identifier
+          example: P-123
+          maxLength: 20
+          minLength: 0
         status:
           type: string
           description: Status
@@ -8382,14 +8430,17 @@ components:
           example: admin
         mustChangePassword:
           type: boolean
-          description: Whether the user must change the password before using the application
+          description: Whether the user must change the password before using the
+            application
         passwordExpired:
           type: boolean
-          description: Whether the password change is required because the password lease has expired
+          description: Whether the password change is required because the password
+            lease has expired
         passwordLeaseDays:
           type: integer
           format: int32
-          description: The configured password lease in days, when the lease policy is active
+          description: "The configured password lease in days, when the lease policy\
+            \ is active"
           example: 90
     LoginRequest:
       type: object
@@ -8541,7 +8592,8 @@ components:
           description: The note
         field:
           type: string
-          description: "The field of the record that holds the note, only for the anamnesis"
+          description: "The field of the record that holds the note, only for the\
+            \ anamnesis"
           enum:
           - FAMILY_NOTE
           - PAT_CLOSED_NOTE

@@ -26,6 +26,7 @@ import java.util.List;
 
 import jakarta.validation.constraints.NotNull;
 
+import jakarta.validation.constraints.Size;
 import org.isf.patadminissue.dto.PatientAdminIssueDTO;
 
 import com.drew.lang.annotations.Nullable;
@@ -125,6 +126,11 @@ public class PatientDTO {
 
 	@Schema(description = "Whether the patient has been anonymized", accessMode = AccessMode.READ_ONLY)
 	private boolean anonymized;
+
+	@Nullable
+	@Size(max = 20)
+	@Schema(description = "Identifier", example = "P-123", maxLength = 20)
+	private String identifier;
 
 	@Schema(description = "Status", example = "I")
 	private PatientSTATUS status;
@@ -380,6 +386,14 @@ public class PatientDTO {
 
 	public void setFatherName(String fatherName) {
 		this.fatherName = fatherName;
+	}
+
+	public String getIdentifier() {
+		return identifier;
+	}
+
+	public void setIdentifier(String identifier) {
+		this.identifier = identifier;
 	}
 
 	public byte[] getBlobPhoto() {
