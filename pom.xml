@@ -159,6 +159,12 @@
                         </goals>
                         <configuration>
                             <outputDirectory>${basedir}/target/rsc</outputDirectory>
+                            <nonFilteredFileExtensions>
+                                <nonFilteredFileExtension>png</nonFilteredFileExtension>
+                                <nonFilteredFileExtension>jpg</nonFilteredFileExtension>
+                                <nonFilteredFileExtension>jpeg</nonFilteredFileExtension>
+                                <nonFilteredFileExtension>gif</nonFilteredFileExtension>
+                            </nonFilteredFileExtensions>
                             <resources>
                                 <resource>
                                     <directory>rsc</directory>
