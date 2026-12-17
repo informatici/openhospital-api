@@ -30,7 +30,6 @@ import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.apache.poi.util.IOUtils;
 import org.isf.shared.exceptions.OHAPIException;
 import org.isf.stat.dto.JasperReportResultDto;
 import org.isf.stat.dto.ReportLauncherDto;
@@ -154,7 +153,7 @@ public class ReportsController {
 			contentType = "application/octet-stream";
 		}
 
-		byte[] out = IOUtils.toByteArray(resource.getInputStream());
+		byte[] out = readFile(report);
 
 		return ResponseEntity.ok()
 			.contentType(MediaType.parseMediaType(contentType))

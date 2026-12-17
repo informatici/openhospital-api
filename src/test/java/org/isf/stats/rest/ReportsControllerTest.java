@@ -38,10 +38,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.MissingResourceException;
 
 import org.isf.shared.exceptions.OHResponseEntityExceptionHandler;
 import org.isf.stat.dto.JasperReportResultDto;
@@ -49,6 +51,7 @@ import org.isf.stat.dto.ReportLauncherDto;
 import org.isf.stat.manager.JasperReportsManager;
 import org.isf.stats.mapper.ReportLauncherMapper;
 import org.isf.utils.exception.OHDataValidationException;
+import org.isf.utils.exception.OHReportException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -283,6 +286,42 @@ class ReportsControllerTest {
 			.andExpect(content().contentType(MediaType.APPLICATION_PDF));
 
 		verify(reportsManagerMock).getDiseasesListPdf("it");
+	}
+
+	@Test
+	void testPrintExamsListPdf_missingTemplate_404() throws Exception {
+		when(reportsManagerMock.getExamsListPdf(any())).thenThrow(
+			new OHReportException(new FileNotFoundException("missing.jasper"), new OHExceptionMessage("Report not found.")));
+
+		this.mockMvc
+			.perform(get("/reports/exams-list"))
+			.andDo(log())
+			.andExpect(status().isNotFound())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+	}
+
+	@Test
+	void testPrintExamsListPdf_missingBundle_404() throws Exception {
+		when(reportsManagerMock.getExamsListPdf(any())).thenThrow(
+			new OHReportException(new MissingResourceException("missing bundle", "examlist", "key"), new OHExceptionMessage("Report not found.")));
+
+		this.mockMvc
+			.perform(get("/reports/exams-list"))
+			.andDo(log())
+			.andExpect(status().isNotFound())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+	}
+
+	@Test
+	void testPrintExamsListPdf_otherCause_500() throws Exception {
+		when(reportsManagerMock.getExamsListPdf(any())).thenThrow(
+			new OHReportException(new RuntimeException("boom"), new OHExceptionMessage("Failed to generate the report.")));
+
+		this.mockMvc
+			.perform(get("/reports/exams-list"))
+			.andDo(log())
+			.andExpect(status().isInternalServerError())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 	}
 
 	private static ReportLauncherDto launchableReport(String fileName, String... parameters) {
