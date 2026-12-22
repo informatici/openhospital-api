@@ -237,6 +237,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, "/patientconsensus/**").hasAuthority("patientconsensus.update")
 				.requestMatchers(HttpMethod.DELETE, "/patientconsensus/**").hasAuthority("patientconsensus.delete")
 				// patients
+				.requestMatchers(HttpMethod.DELETE, "/patients/{code}/personal-data").hasAuthority("patient.anonymize")
+				.requestMatchers(HttpMethod.GET, "/patients/{code}/notes").hasAuthority("patient.anonymize")
 				.requestMatchers(HttpMethod.POST, "/patients/**").hasAuthority("patients.create")
 				.requestMatchers(HttpMethod.GET, "/patients/**").hasAuthority("patients.read")
 				.requestMatchers(HttpMethod.PUT, "/patients/**").hasAuthority("patients.update")
@@ -294,6 +296,7 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT, "/pricesothers/**").hasAuthority("pricesothers.update")
 				.requestMatchers(HttpMethod.DELETE, "/pricesothers/**").hasAuthority("pricesothers.delete")
 				// reports
+				.requestMatchers(HttpMethod.POST, "/reports/statistics").hasAuthority("reports.read") // launching a stat report only reads data
 				.requestMatchers(HttpMethod.POST, "/reports/**").hasAuthority("reports.create")
 				.requestMatchers(HttpMethod.GET, "/reports/**").hasAnyAuthority("reports.read")
 				.requestMatchers(HttpMethod.PUT, "/reports/**").hasAuthority("reports.update")

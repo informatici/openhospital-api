@@ -37,11 +37,13 @@ import org.isf.patadminissue.model.PatientAdminIssue;
 import org.isf.patconsensus.manager.PatientConsensusBrowserManager;
 import org.isf.patconsensus.model.PatientConsensus;
 import org.isf.patient.dto.PatientDTO;
+import org.isf.patient.dto.PatientNoteDTO;
 import org.isf.patient.manager.PatientBrowserManager;
 import org.isf.patient.mapper.PatientMapper;
 import org.isf.patient.model.Patient;
 import org.isf.shared.exceptions.OHAPIException;
 import org.isf.shared.pagination.Page;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PagedResponse;
@@ -61,6 +63,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -267,6 +270,43 @@ public class PatientController {
 		}
 	}
 
+	/**
+	 * Irreversibly anonymize the personal identification data of a {@link Patient}. The clinical records are
+	 * preserved for statistical use. Requires the {@code patient.anonymize} permission.
+	 *
+	 * @param code the code of the patient to anonymize.
+	 * @return {@code true} if the patient has been anonymized.
+	 * @throws OHServiceException When failed to anonymize the patient.
+	 */
+	@DeleteMapping(value = "/patients/{code}/personal-data")
+	@Operation(summary = "Irreversibly anonymize a patient's personal data.")
+	public boolean anonymizePatient(@PathVariable int code) throws OHServiceException {
+		LOGGER.info("Anonymize personal data of patient code: '{}'.", code);
+		Patient patient = patientManager.getPatientById(code);
+
+		if (patient == null) {
+			throw new OHAPIException(new OHExceptionMessage("Patient not found."), HttpStatus.NOT_FOUND);
+		}
+
+		patientManager.anonymizePatient(code);
+		return true;
+	}
+
+	/**
+	 * Lists the non-empty notes of a {@link Patient} and of its records, which the anonymization does not change and the user
+	 * has to review by hand. Requires the {@code patient.anonymize} permission.
+	 *
+	 * @param code the code of the patient.
+	 * @return the notes of the patient, oldest first.
+	 * @throws OHServiceException When failed to read the notes.
+	 */
+	@GetMapping(value = "/patients/{code}/notes")
+	@Operation(summary = "The notes of a patient and of its records, to review by hand before the anonymization.")
+	public List<PatientNoteDTO> getPatientNotes(@PathVariable int code) throws OHServiceException {
+		LOGGER.info("Get the notes of patient code: '{}'.", code);
+		return patientManager.getPatientNotes(code).stream().map(PatientNoteDTO::from).toList();
+	}
+
 	@GetMapping(value = "/patients/merge")
 	public boolean mergePatients(@RequestParam int mergedcode, @RequestParam int code2) throws OHServiceException {
 		LOGGER.info("Merge patient for code '{}' in patient for code '{}'.", code2, mergedcode);
@@ -279,6 +319,9 @@ public class PatientController {
 		try {
 			patientManager.mergePatient(mergedPatient, patient2);
 			return true;
+		} catch (OHDataValidationException validationException) {
+			// the reason the merge is refused (e.g. an anonymized patient) reaches the client
+			throw validationException;
 		} catch (OHServiceException serviceException) {
 			throw new OHAPIException(new OHExceptionMessage("Patients not merged."));
 		}
