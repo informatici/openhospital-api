@@ -47,7 +47,7 @@ class ApiAuditorAwareImplTest {
 	}
 
 	@Test
-	void shouldUseSecurityContextUserAsCurrentAuditor() {
+	void getCurrentAuditor_shouldReturnAuthenticatedUser() {
 		SecurityContextHolder.getContext().setAuthentication(
 			new UsernamePasswordAuthenticationToken("apiuser", "password", List.of(new SimpleGrantedAuthority("ROLE_USER")))
 		);
