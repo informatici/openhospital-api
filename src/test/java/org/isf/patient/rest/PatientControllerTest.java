@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -25,10 +25,15 @@ import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -37,8 +42,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.log;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -47,6 +54,10 @@ import java.util.Optional;
 import org.isf.admission.data.AdmissionHelper;
 import org.isf.admission.manager.AdmissionBrowserManager;
 import org.isf.admission.model.Admission;
+import org.isf.patadminissue.dto.PatientAdminIssueDTO;
+import org.isf.patadminissue.manager.PatientAdminIssueBrowserManager;
+import org.isf.patadminissue.mapper.PatientAdminIssueMapper;
+import org.isf.patadminissue.model.PatientAdminIssue;
 import org.isf.patconsensus.manager.PatientConsensusBrowserManager;
 import org.isf.patconsensus.model.PatientConsensus;
 import org.isf.patient.data.PatientHelper;
@@ -61,6 +72,7 @@ import org.isf.shared.mapper.converter.BlobToByteArrayConverter;
 import org.isf.shared.mapper.converter.ByteArrayToBlobConverter;
 import org.isf.shared.mapper.mappings.PatientMapping;
 import org.isf.shared.pagination.Page;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PagedResponse;
@@ -97,7 +109,12 @@ class PatientControllerTest {
 	@Mock
 	private PatientConsensusBrowserManager patientConsensusManagerMock;
 
+	@Mock
+	private PatientAdminIssueBrowserManager patientAdminIssueManagerMock;
+
 	private final PatientMapper patientMapper = new PatientMapper();
+
+	private final PatientAdminIssueMapper patientAdminIssueMapper = new PatientAdminIssueMapper();
 
 	private MockMvc mockMvc;
 
@@ -108,7 +125,7 @@ class PatientControllerTest {
 		closeable = MockitoAnnotations.openMocks(this);
 		this.mockMvc = MockMvcBuilders
 			.standaloneSetup(new PatientController(patientBrowserManagerMock, admissionBrowserManagerMock, patientMapper,
-				patientConsensusManagerMock))
+				patientConsensusManagerMock, patientAdminIssueManagerMock, patientAdminIssueMapper))
 			.setControllerAdvice(new OHResponseEntityExceptionHandler())
 			.build();
 		ModelMapper modelMapper = new ModelMapper();
@@ -116,6 +133,7 @@ class PatientControllerTest {
 		modelMapper.addConverter(new BlobToByteArrayConverter());
 		modelMapper.addConverter(new ByteArrayToBlobConverter());
 		ReflectionTestUtils.setField(patientMapper, "modelMapper", modelMapper);
+		ReflectionTestUtils.setField(patientAdminIssueMapper, "modelMapper", modelMapper);
 	}
 
 	@AfterEach
@@ -129,7 +147,7 @@ class PatientControllerTest {
 	 * @throws Exception When error occurs
 	 */
 	@Test
-	void when_post_patients_is_call_without_contentType_header_then_HttpMediaTypeNotSupportedException() throws Exception {
+	void newPatient_shouldReturnUnsupportedMediaType_whenContentTypeIsMissing() throws Exception {
 		String request = "/patients";
 
 		MvcResult result = this.mockMvc
@@ -153,7 +171,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_post_patients_is_call_with_empty_body_then_BadRequest_HttpMessageNotReadableException() throws Exception {
+	void newPatient_shouldReturnBadRequest_whenBodyIsEmpty() throws Exception {
 		String request = "/patients";
 		String empty_body = "";
 
@@ -181,7 +199,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_post_patients_PatientBrowserManager_getPatient_returns_null_then_OHAPIException_BadRequest() throws Exception {
+	void newPatient_shouldReturnBadRequest_whenManagerReturnsNull() throws Exception {
 		String request = "/patients";
 		PatientDTO newPatientDTO = PatientHelper.setup(patientMapper);
 
@@ -211,7 +229,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_post_patients_PatientBrowserManager_newPatient_returns_false_then_Created() throws Exception {
+	void newPatient_shouldReturnCreatedPatient_whenManagerReturnsPatientMappedFromPayload() throws Exception {
 		Integer code = 12345;
 		String request = "/patients";
 		PatientDTO newPatientDTO = PatientHelper.setup(patientMapper);
@@ -241,7 +259,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_post_patients_and_both_calls_to_PatientBrowserManager_success_then_Created() throws Exception {
+	void newPatient_shouldReturnCreatedPatient() throws Exception {
 		Integer code = 12345;
 		String request = "/patients";
 		PatientDTO newPatientDTO = PatientHelper.setup(patientMapper);
@@ -268,7 +286,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_put_update_patient_with_valid_body_and_existent_code_then_BadRequest() throws Exception {
+	void updatePatient_shouldReturnBadRequest_whenManagerReturnsNull() throws Exception {
 		String request = "/patients/{code}";
 
 		Integer code = 12345;
@@ -308,7 +326,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_put_update_patient_with_invalid_body_and_existent_code_then_HttpMessageNotReadableException_BadRequest() throws Exception {
+	void updatePatient_shouldReturnBadRequest_whenBodyIsNotReadable() throws Exception {
 		Integer code = 12345;
 		String request = "/patients/{code}";
 
@@ -334,7 +352,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_put_update_patient_with_valid_body_and_unexistent_code_then_OHAPIException_BadRequest() throws Exception {
+	void updatePatient_shouldReturnNotFound_whenCodeDoesNotExist() throws Exception {
 		String request = "/patients/{code}";
 
 		Integer code = 123;
@@ -364,7 +382,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_get_patients_non_parameters_then_return_list_of_PatientDTO_page_0_default_size_and_OK() throws Exception {
+	void getPatients_shouldReturnPatients_whenPageAndSizeAreOmitted() throws Exception {
 		String request = "/patients";
 
 		int expectedPageSize = Integer.parseInt(PatientController.DEFAULT_PAGE_SIZE);
@@ -376,6 +394,7 @@ class PatientControllerTest {
 		patientPageable.setPageInfo(PatientHelper.setParameterPage());
 		Page<PatientDTO> expectedPatientDTOList = new Page<>();
 		expectedPatientDTOList.setData(patientMapper.map2DTOList(patientList));
+		expectedPatientDTOList.getData().forEach(patientDTO -> patientDTO.setAdministrativeIssues(List.of()));
 		expectedPatientDTOList.setPageInfo(patientMapper.setParameterPageInfo(patientPageable.getPageInfo()));
 		when(patientBrowserManagerMock.getPatientsPageable(anyInt(), anyInt()))
 			.thenReturn(patientPageable);
@@ -385,8 +404,7 @@ class PatientControllerTest {
 				.contentType(MediaType.APPLICATION_JSON))
 			.andDo(log())
 			.andExpect(status().isOk())
-			.andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTOList.getData()))))
-			.andReturn();
+			.andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTOList.getData()))));
 
 	}
 
@@ -396,7 +414,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_get_patients_with_existent_code_and_not_admitted_then_response_PatientDTO_and_OK() throws Exception {
+	void getPatient_shouldReturnPatientWithStatusO_whenPatientIsNotAdmitted() throws Exception {
 		int code = 123;
 		String request = "/patients/{code}";
 		Patient patient = PatientHelper.setup();
@@ -404,6 +422,7 @@ class PatientControllerTest {
 
 		PatientDTO expectedPatientDTO = patientMapper.map2DTO(patient);
 		expectedPatientDTO.setStatus(PatientSTATUS.O);
+		expectedPatientDTO.setAdministrativeIssues(List.of());
 
 		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patient);
 
@@ -415,8 +434,7 @@ class PatientControllerTest {
 					.contentType(MediaType.APPLICATION_JSON))
 			.andDo(log())
 			.andExpect(status().isOk())
-			.andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTO))))
-			.andReturn();
+			.andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTO))));
 
 	}
 
@@ -426,7 +444,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_get_patients_with_existent_code_and_admitted_then_response_PatientDTO_and_OK() throws Exception {
+	void getPatient_shouldReturnPatientWithStatusI_whenPatientIsAdmitted() throws Exception {
 		int code = 123;
 		String request = "/patients/{code}";
 		Patient patient = PatientHelper.setup();
@@ -436,6 +454,7 @@ class PatientControllerTest {
 
 		PatientDTO expectedPatientDTO = patientMapper.map2DTO(patient);
 		expectedPatientDTO.setStatus(PatientSTATUS.I);
+		expectedPatientDTO.setAdministrativeIssues(List.of());
 
 		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patient);
 
@@ -447,8 +466,7 @@ class PatientControllerTest {
 					.contentType(MediaType.APPLICATION_JSON))
 			.andDo(log())
 			.andExpect(status().isOk())
-			.andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTO))))
-			.andReturn();
+			.andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTO))));
 
 	}
 
@@ -459,7 +477,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_get_patients_search_without_name_and_unexistent_code_then_response_null_and_NO_Content() throws Exception {
+	void searchPatient_shouldReturnOk_whenOnlyUnsupportedCodeParameterIsGiven() throws Exception {
 		Integer code = 1000;
 		String request = "/patients/search";
 
@@ -481,7 +499,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_get_patients_search_without_name_and_without_code_then_response_null_and_NO_Content() throws Exception {
+	void searchPatient_shouldReturnOk_whenNoParameterIsGiven() throws Exception {
 		String request = "/patients/search";
 
 		this.mockMvc
@@ -499,7 +517,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_get_patients_search_with_unexistent_name_and_without_code_then_response_null_and_NO_Content() throws Exception {
+	void searchPatient_shouldReturnOk_whenOnlyUnsupportedNameParameterIsGiven() throws Exception {
 		String name = null;
 		String request = "/patients/search";
 
@@ -520,7 +538,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_delete_patients_with_existent_code_then_response_true_and_OK() throws Exception {
+	void deletePatient_shouldReturnTrue_whenCodeExists() throws Exception {
 		Integer code = 123;
 		String request = "/patients/{code}";
 		Patient patient = PatientHelper.setup();
@@ -543,7 +561,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_delete_patients_with_unexistent_code_then_response_Not_Found() throws Exception {
+	void deletePatient_shouldReturnNotFound_whenCodeDoesNotExist() throws Exception {
 		Integer code = 111;
 		String request = "/patients/{code}";
 
@@ -563,7 +581,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-	void when_delete_patients_with_existent_code_but_fail_deletion_then_OHAPIException_BadRequest() throws Exception {
+	void deletePatient_shouldReturnBadRequest_whenManagerThrows() throws Exception {
 		Integer code = 123;
 		String request = "/patients/{code}";
 		Patient patient = PatientHelper.setup();
@@ -597,7 +615,7 @@ class PatientControllerTest {
 	 * @throws Exception
 	 */
 	@Test
-    void when_get_patients_with_the_list_of_existing_code_then_return_list_of_PatientDTO() throws Exception {
+    void getPatientByCodes_shouldReturnPatients() throws Exception {
         String request = "/patients/by-codes";
         List<Patient> patientList = PatientHelper.setupPatientList(5);
         
@@ -608,6 +626,8 @@ class PatientControllerTest {
         }
 
         when(patientBrowserManagerMock.getPatientByCodes(anyList())).thenReturn(patientList);
+        List<PatientDTO> expectedPatientDTOList = patientMapper.map2DTOList(patientList);
+        expectedPatientDTOList.forEach(patientDTO -> patientDTO.setAdministrativeIssues(List.of()));
 
         this.mockMvc
             .perform(post(request)
@@ -615,6 +635,178 @@ class PatientControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
             .andDo(log())
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString(PatientHelper.asJsonString(patientMapper.map2DTOList(patientList)))));
+            .andExpect(content().string(containsString(PatientHelper.asJsonString(expectedPatientDTOList))));
     }
+
+	@Test
+	void anonymizePatient_shouldReturnTrue_whenCodeExists() throws Exception {
+		int code = 123;
+		Patient patient = new Patient();
+		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patient);
+		when(patientBrowserManagerMock.anonymizePatient(code)).thenReturn(patient);
+
+		this.mockMvc
+			.perform(delete("/patients/{code}/personal-data", code))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(content().string("true"));
+	}
+
+	@Test
+	void mergePatients_shouldReturnBadRequestWithReason_whenPatientIsAnonymized() throws Exception {
+		Patient patient = PatientHelper.setup();
+		Patient anonymized = PatientHelper.setup();
+		when(patientBrowserManagerMock.getPatientById(1)).thenReturn(patient);
+		when(patientBrowserManagerMock.getPatientById(2)).thenReturn(anonymized);
+		doThrow(new OHDataValidationException(new OHExceptionMessage("An anonymized patient cannot be merged.")))
+			.when(patientBrowserManagerMock).mergePatient(patient, anonymized);
+
+		this.mockMvc
+			.perform(get("/patients/merge").param("mergedcode", "1").param("code2", "2"))
+			.andDo(log())
+			.andExpect(status().isBadRequest())
+			.andExpect(content().string(containsString("An anonymized patient cannot be merged.")));
+	}
+
+	@Test
+	void anonymizePatient_shouldReturnNotFound_whenCodeDoesNotExist() throws Exception {
+		int code = 123;
+		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(null);
+
+		this.mockMvc
+			.perform(delete("/patients/{code}/personal-data", code))
+			.andDo(log())
+			.andExpect(status().isNotFound());
+	}
+
+	/**
+	 * Test method for {@link PatientController#getPatient(int)}.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	void getPatient_shouldReturnPatientWithOpenAdministrativeIssues() throws Exception {
+		int code = 123;
+		String request = "/patients/{code}";
+		Patient patient = PatientHelper.setup();
+		patient.setCode(code);
+		PatientAdminIssue openIssue = new PatientAdminIssue(patient, "Identity document still to be verified");
+		openIssue.setId(7);
+		openIssue.setFromDate(LocalDateTime.of(2026, 1, 15, 18, 49, 57));
+
+		List<PatientAdminIssueDTO> expectedIssues = patientAdminIssueMapper.map2DTOList(List.of(openIssue));
+
+		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patient);
+		when(admissionBrowserManagerMock.getCurrentAdmission(patient)).thenReturn(null);
+		when(patientAdminIssueManagerMock.getOpenIssues(code)).thenReturn(List.of(openIssue));
+
+		this.mockMvc
+			.perform(get(request, code).contentType(MediaType.APPLICATION_JSON))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.administrativeIssues", hasSize(1)))
+			.andExpect(jsonPath("$.administrativeIssues[0].id").value(7))
+			.andExpect(jsonPath("$.administrativeIssues[0].reason").value("Identity document still to be verified"))
+			.andExpect(content().string(containsString("\"administrativeIssues\":" + PatientHelper.asJsonString(expectedIssues))));
+	}
+
+	/**
+	 * Test method for {@link PatientController#getPatientByCodes(List)}.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	void getPatientByCodes_shouldReadOpenIssuesOnceAndGroupThemByPatient() throws Exception {
+		String request = "/patients/by-codes";
+		Patient twiceFlagged = PatientHelper.setup();
+		twiceFlagged.setCode(1);
+		Patient onceFlagged = PatientHelper.setup();
+		onceFlagged.setCode(2);
+		Patient clear = PatientHelper.setup();
+		clear.setCode(3);
+		PatientAdminIssue firstIssue = new PatientAdminIssue(twiceFlagged, "Registration form still to be signed");
+		firstIssue.setFromDate(LocalDateTime.of(2026, 1, 15, 18, 53, 17));
+		PatientAdminIssue secondIssue = new PatientAdminIssue(twiceFlagged, "Identity document still to be verified");
+		secondIssue.setFromDate(LocalDateTime.of(2026, 2, 1, 9, 0, 0));
+		PatientAdminIssue otherIssue = new PatientAdminIssue(onceFlagged, "Referral letter missing from the file");
+		otherIssue.setFromDate(LocalDateTime.of(2026, 2, 2, 9, 0, 0));
+
+		when(patientBrowserManagerMock.getPatientByCodes(List.of(1, 2, 3))).thenReturn(List.of(twiceFlagged, onceFlagged, clear));
+		when(patientAdminIssueManagerMock.getOpenIssues(List.of(1, 2, 3))).thenReturn(List.of(firstIssue, secondIssue, otherIssue));
+
+		this.mockMvc
+			.perform(post(request).contentType(MediaType.APPLICATION_JSON).content("[1, 2, 3]"))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].code").value(1))
+			.andExpect(jsonPath("$[0].administrativeIssues", hasSize(2)))
+			.andExpect(jsonPath("$[0].administrativeIssues[0].reason").value("Registration form still to be signed"))
+			.andExpect(jsonPath("$[0].administrativeIssues[1].reason").value("Identity document still to be verified"))
+			.andExpect(jsonPath("$[1].code").value(2))
+			.andExpect(jsonPath("$[1].administrativeIssues", hasSize(1)))
+			.andExpect(jsonPath("$[1].administrativeIssues[0].reason").value("Referral letter missing from the file"))
+			.andExpect(jsonPath("$[2].code").value(3))
+			.andExpect(jsonPath("$[2].administrativeIssues", hasSize(0)));
+
+		verify(patientAdminIssueManagerMock, times(1)).getOpenIssues(anyCollection());
+		verify(patientAdminIssueManagerMock, never()).getOpenIssues(anyInt());
+	}
+
+	/**
+	 * Test method for {@link PatientController#getPatients(int, int)}.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	void getPatients_shouldNotReadOpenIssues_whenPageIsEmpty() throws Exception {
+		String request = "/patients";
+		PagedResponse<Patient> emptyPage = new PagedResponse<>();
+		emptyPage.setData(List.of());
+		emptyPage.setPageInfo(PatientHelper.setParameterPage());
+
+		when(patientBrowserManagerMock.getPatientsPageable(anyInt(), anyInt())).thenReturn(emptyPage);
+
+		this.mockMvc
+			.perform(get(request).contentType(MediaType.APPLICATION_JSON))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(0)));
+
+		verify(patientAdminIssueManagerMock, never()).getOpenIssues(anyCollection());
+	}
+
+	/**
+	 * Test method for {@link PatientController#updatePatient(int, PatientDTO)}.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	void updatePatient_shouldIgnoreAdministrativeIssues_whenSentInPayload() throws Exception {
+		String request = "/patients/{code}";
+		Integer code = 12345;
+		PatientDTO updatePatientDTO = PatientHelper.setup(patientMapper);
+		updatePatientDTO.setCode(code);
+		PatientAdminIssueDTO forgedIssue = new PatientAdminIssueDTO();
+		forgedIssue.setReason("Forged by the client");
+		updatePatientDTO.setAdministrativeIssues(List.of(forgedIssue));
+
+		Patient patientRead = PatientHelper.setup();
+		patientRead.setCode(code);
+		PatientConsensus patientConsensus = new PatientConsensus();
+		patientConsensus.setConsensusFlag(true);
+		patientConsensus.setPatient(patientRead);
+
+		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patientRead);
+		when(patientConsensusManagerMock.getPatientConsensusByUserId(code)).thenReturn(Optional.of(patientConsensus));
+		when(patientBrowserManagerMock.savePatient(any(Patient.class))).thenReturn(patientRead);
+
+		this.mockMvc
+			.perform(put(request, code).contentType(MediaType.APPLICATION_JSON).content(PatientHelper.asJsonString(updatePatientDTO)))
+			.andDo(log())
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.administrativeIssues", hasSize(0)));
+
+		verify(patientAdminIssueManagerMock, never()).openIssue(any());
+		verify(patientAdminIssueManagerMock, never()).saveIssues(anyList(), anyList());
+	}
 }
