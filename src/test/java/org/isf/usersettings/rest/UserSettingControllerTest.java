@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -49,8 +49,6 @@ import org.isf.usersettings.mapper.UserSettingMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -64,8 +62,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @SpringBootTest(classes = OpenHospitalApiApplication.class)
 @AutoConfigureMockMvc
 class UserSettingControllerTest {
-
-	private static final Logger LOGGER = LoggerFactory.getLogger(UserSettingControllerTest.class);
 
 	@Autowired
 	private MockMvc mvc;
@@ -89,16 +85,13 @@ class UserSettingControllerTest {
 		List<UserSetting> userSettings = UserSettingHelper.generateMany(5);
 		List<UserSettingDTO> userSettingDTOS = userSettingMapper.map2DTOList(userSettings);
 
-		when(userSettingManager.getUserSettingByUserName(any())).thenReturn(userSettings);
+		when(userSettingManager.getUserSettingByUserName("contrib")).thenReturn(userSettings);
 
-		var result = mvc.perform(
+		mvc.perform(
 										get("/usersettings").contentType(MediaType.APPLICATION_JSON))
 						.andDo(log())
 						.andExpect(status().isOk())
-						.andExpect(content().string(containsString(UserSettingHelper.asJsonString(userSettingDTOS))))
-						.andReturn();
-
-		LOGGER.debug("result: {}", result);
+						.andExpect(content().string(containsString(UserSettingHelper.asJsonString(userSettingDTOS))));
 	}
 	@Test
 	@WithMockUser(username = "admin", authorities = "usersettings.read")
@@ -109,19 +102,35 @@ class UserSettingControllerTest {
 		userSetting.setUser("admin");
 		UserSettingDTO userSettingDTO = userSettingMapper.map2DTO(userSetting);
 
-		when(userSettingManager.getUserSettingByUserNameConfigName(any(), any())).thenReturn(userSetting);
+		when(userSettingManager.getUserSettingByUserNameConfigName("admin", userSetting.getConfigName())).thenReturn(userSetting);
 
-		var result = mvc.perform(
+		mvc.perform(
 										get("/usersettings/{configName}", userSetting.getConfigName())
 														.contentType(MediaType.APPLICATION_JSON)
 														.content(objectMapper.writeValueAsString(userSettingDTO))
 						)
 						.andDo(log())
 						.andExpect(status().isOk())
-						.andExpect(content().string(containsString(objectMapper.writeValueAsString(userSettingDTO))))
-						.andReturn();
+						.andExpect(content().string(containsString(objectMapper.writeValueAsString(userSettingDTO))));
+	}
 
-		LOGGER.debug("result: {}", result);
+	@Test
+	@WithMockUser(username = "contrib", authorities = { "usersettings.create", "usersettings.update", "usersettings.delete" })
+	@DisplayName("Should require read authority")
+	void shouldRequireReadAuthority() throws Exception {
+		UserSetting userSetting = UserSettingHelper.generate();
+		userSetting.setUser("contrib");
+
+		when(userSettingManager.getUserSettingByUserName(any())).thenReturn(List.of(userSetting));
+		when(userSettingManager.getUserSettingByUserNameConfigName(any(), any())).thenReturn(userSetting);
+
+		mvc.perform(get("/usersettings").contentType(MediaType.APPLICATION_JSON))
+						.andDo(log())
+						.andExpect(status().isForbidden());
+
+		mvc.perform(get("/usersettings/{configName}", userSetting.getConfigName()).contentType(MediaType.APPLICATION_JSON))
+						.andDo(log())
+						.andExpect(status().isForbidden());
 	}
 
 	@Nested
@@ -141,17 +150,14 @@ class UserSettingControllerTest {
 			when(userManager.getUserByName(userSetting.getUser())).thenReturn(user);
 			when(userSettingManager.newUserSetting(any())).thenReturn(userSetting);
 
-			var result = mvc.perform(
+			mvc.perform(
 											post("/usersettings")
 															.contentType(MediaType.APPLICATION_JSON)
 															.content(objectMapper.writeValueAsString(userSettingDTO))
 							)
 							.andDo(log())
 							.andExpect(status().isCreated())
-							.andExpect(content().string(containsString(objectMapper.writeValueAsString(userSettingDTO))))
-							.andReturn();
-
-			LOGGER.debug("result: {}", result);
+							.andExpect(content().string(containsString(objectMapper.writeValueAsString(userSettingDTO))));
 		}
 
 		@Test
@@ -168,16 +174,55 @@ class UserSettingControllerTest {
 			when(userManager.getUserByName(userSetting.getUser())).thenReturn(user);
 			when(userSettingManager.newUserSetting(any())).thenReturn(userSetting);
 
-			var result = mvc.perform(
+			mvc.perform(
 											post("/usersettings")
 															.contentType(MediaType.APPLICATION_JSON)
 															.content(objectMapper.writeValueAsString(userSettingDTO))
 							)
 							.andDo(log())
-							.andExpect(status().is4xxClientError())
-							.andReturn();
+							.andExpect(status().isForbidden());
+		}
 
-			LOGGER.debug("result: {}", result);
+		@Test
+		@WithMockUser(username = "oh user", authorities = { "usersettings.read", "usersettings.update", "usersettings.delete" })
+		@DisplayName("Should require create authority")
+		void shouldRequireCreateAuthority() throws Exception {
+			User user = UserHelper.generateUser();
+			UserSetting userSetting = UserSettingHelper.generate();
+			userSetting.setUser(user.getUserName());
+
+			when(userManager.getUserByName(userSetting.getUser())).thenReturn(user);
+			when(userSettingManager.newUserSetting(any())).thenReturn(userSetting);
+
+			mvc.perform(
+											post("/usersettings")
+															.contentType(MediaType.APPLICATION_JSON)
+															.content(objectMapper.writeValueAsString(userSettingMapper.map2DTO(userSetting)))
+							)
+							.andDo(log())
+							.andExpect(status().isForbidden());
+		}
+
+		@Test
+		@WithMockUser(username = "oh user", authorities = { "usersettings.create", "usersettings.read", "usersettings.delete" })
+		@DisplayName("Should require update authority")
+		void shouldRequireUpdateAuthority() throws Exception {
+			User user = UserHelper.generateUser();
+			UserSetting userSetting = UserSettingHelper.generate();
+			userSetting.setUser(user.getUserName());
+			userSetting.setId(1);
+
+			when(userSettingManager.getUserSettingById(anyInt())).thenReturn(Optional.of(userSetting));
+			when(userManager.getUserByName(userSetting.getUser())).thenReturn(user);
+			when(userSettingManager.updateUserSetting(any())).thenReturn(userSetting);
+
+			mvc.perform(
+											put("/usersettings/{id}", userSetting.getId())
+															.contentType(MediaType.APPLICATION_JSON)
+															.content(objectMapper.writeValueAsString(userSettingMapper.map2DTO(userSetting)))
+							)
+							.andDo(log())
+							.andExpect(status().isForbidden());
 		}
 
 		@Test
@@ -194,17 +239,14 @@ class UserSettingControllerTest {
 			when(userManager.getUserByName(userSetting.getUser())).thenReturn(user);
 			when(userSettingManager.updateUserSetting(any())).thenReturn(userSetting);
 
-			var result = mvc.perform(
+			mvc.perform(
 											put("/usersettings/{id}", userSetting.getId())
 															.contentType(MediaType.APPLICATION_JSON)
 															.content(objectMapper.writeValueAsString(userSettingDTO))
 							)
 							.andDo(log())
 							.andExpect(status().isOk())
-							.andExpect(content().string(containsString(objectMapper.writeValueAsString(userSettingDTO))))
-							.andReturn();
-
-			LOGGER.debug("result: {}", result);
+							.andExpect(content().string(containsString(objectMapper.writeValueAsString(userSettingDTO))));
 		}
 
 		@Test
@@ -222,16 +264,13 @@ class UserSettingControllerTest {
 			when(userManager.getUserByName(userSetting.getUser())).thenReturn(user);
 			when(userSettingManager.updateUserSetting(any())).thenReturn(userSetting);
 
-			var result = mvc.perform(
+			mvc.perform(
 											put("/usersettings/{id}", userSetting.getId())
 															.contentType(MediaType.APPLICATION_JSON)
 															.content(objectMapper.writeValueAsString(userSettingDTO))
 							)
 							.andDo(log())
-							.andExpect(status().isForbidden())
-							.andReturn();
-
-			LOGGER.debug("result: {}", result);
+							.andExpect(status().isForbidden());
 		}
 	}
 
@@ -250,15 +289,12 @@ class UserSettingControllerTest {
 			when(userSettingManager.getUserSettingById(anyInt())).thenReturn(Optional.of(userSetting));
 			doNothing().when(userSettingManager).deleteUserSetting(any());
 
-			var result = mvc.perform(
+			mvc.perform(
 											delete("/usersettings/{id}", userSetting.getId())
 															.contentType(MediaType.APPLICATION_JSON)
 							)
 							.andDo(log())
-							.andExpect(status().isNoContent())
-							.andReturn();
-
-			LOGGER.debug("result: {}", result);
+							.andExpect(status().isNoContent());
 		}
 
 		@Test
@@ -269,11 +305,11 @@ class UserSettingControllerTest {
 		@DisplayName("Should require delete authority")
 		void shouldRequireDeleteAuthority() throws Exception {
 			mvc.perform(
-					delete("/usersettings/{id}", 1)
-						.contentType(MediaType.APPLICATION_JSON)
-				)
-				.andDo(log())
-				.andExpect(status().isForbidden());
+											delete("/usersettings/{id}", 1)
+															.contentType(MediaType.APPLICATION_JSON)
+							)
+							.andDo(log())
+							.andExpect(status().isForbidden());
 		}
 
 		@Test
@@ -287,15 +323,12 @@ class UserSettingControllerTest {
 			when(userSettingManager.getUserSettingById(anyInt())).thenReturn(Optional.of(userSetting));
 			doNothing().when(userSettingManager).deleteUserSetting(any());
 
-			var result = mvc.perform(
+			mvc.perform(
 											delete("/usersettings/{id}", userSetting.getId())
 															.contentType(MediaType.APPLICATION_JSON)
 							)
 							.andDo(log())
-							.andExpect(status().is4xxClientError())
-							.andReturn();
-
-			LOGGER.debug("result: {}", result);
+							.andExpect(status().isForbidden());
 		}
 	}
 }
