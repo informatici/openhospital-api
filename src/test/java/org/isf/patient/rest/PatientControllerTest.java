@@ -639,7 +639,7 @@ class PatientControllerTest {
     }
 
 	@Test
-	void when_delete_personal_data_with_existent_code_then_anonymized_OK() throws Exception {
+	void anonymizePatient_shouldReturnTrue_whenCodeExists() throws Exception {
 		int code = 123;
 		Patient patient = new Patient();
 		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(patient);
@@ -653,7 +653,7 @@ class PatientControllerTest {
 	}
 
 	@Test
-	void when_merge_an_anonymized_patient_then_BadRequest_with_the_reason() throws Exception {
+	void mergePatients_shouldReturnBadRequestWithReason_whenPatientIsAnonymized() throws Exception {
 		Patient patient = PatientHelper.setup();
 		Patient anonymized = PatientHelper.setup();
 		when(patientBrowserManagerMock.getPatientById(1)).thenReturn(patient);
@@ -669,7 +669,7 @@ class PatientControllerTest {
 	}
 
 	@Test
-	void when_delete_personal_data_with_unexistent_code_then_NotFound() throws Exception {
+	void anonymizePatient_shouldReturnNotFound_whenCodeDoesNotExist() throws Exception {
 		int code = 123;
 		when(patientBrowserManagerMock.getPatientById(code)).thenReturn(null);
 
