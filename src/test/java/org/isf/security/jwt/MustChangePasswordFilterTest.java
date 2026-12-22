@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -19,7 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package org.isf.security;
+package org.isf.security.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
@@ -34,9 +34,6 @@ import jakarta.servlet.ServletException;
 
 import org.isf.menu.manager.UserBrowsingManager;
 import org.isf.menu.model.User;
-import org.isf.security.jwt.JWTFilter;
-import org.isf.security.jwt.MustChangePasswordFilter;
-import org.isf.security.jwt.TokenProvider;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +71,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_NoToken() throws ServletException, IOException {
+	void doFilter_shouldContinueChainWithoutReadingUser_whenTokenIsMissing() throws ServletException, IOException {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/patients");
 
 		filter.doFilter(request, response, filterChain);
@@ -85,7 +82,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_StaleTokenWithoutClaim() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldReturnForbiddenWithoutReadingClaim_whenUserIsFlagged() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("GET", "/patients");
 		mockUserInDatabase(true, false);
 
@@ -98,7 +95,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_OtherEndpoint() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldReturnForbiddenWithErrorMessage_whenUserIsFlagged() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("GET", "/patients");
 		mockUserInDatabase(true, false);
 
@@ -110,7 +107,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_PasswordLeaseExpired() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldReturnForbidden_whenPasswordLeaseHasExpired() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("POST", "/admissions");
 		mockUserInDatabase(false, true);
 
@@ -121,7 +118,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_UpdateProfileAllowed() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenFlaggedUserUpdatesProfile() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("PUT", "/users/me");
 		mockUserInDatabase(true, false);
 
@@ -132,7 +129,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_RetrieveProfileAllowed() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenFlaggedUserReadsProfile() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("GET", "/users/me");
 		mockUserInDatabase(true, false);
 
@@ -142,7 +139,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_LoginAllowed() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenFlaggedUserLogsIn() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("POST", "/auth/login");
 		mockUserInDatabase(true, false);
 
@@ -153,7 +150,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_HealthcheckAllowed() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenFlaggedUserCallsHealthcheck() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("GET", "/healthcheck");
 		mockUserInDatabase(true, false);
 
@@ -164,7 +161,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_LogoutAllowed() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenFlaggedUserLogsOut() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("POST", "/auth/logout");
 		mockUserInDatabase(true, false);
 
@@ -174,7 +171,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_RefreshTokenAllowed() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenFlaggedUserRefreshesToken() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("POST", "/auth/refresh-token");
 		mockUserInDatabase(true, false);
 
@@ -184,7 +181,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_ClearedInDatabase() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldContinueChain_whenUserIsNotFlagged() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("GET", "/patients");
 		mockUserInDatabase(false, false);
 
@@ -195,7 +192,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_DatabaseError() throws ServletException, IOException, OHServiceException {
+	void doFilter_shouldReturnForbidden_whenUserCannotBeRead() throws ServletException, IOException, OHServiceException {
 		MockHttpServletRequest request = requestWithToken("GET", "/patients");
 		when(tokenProvider.getUsernameFromToken(TOKEN)).thenReturn(USERNAME);
 		when(userManager.getUserByName(USERNAME)).thenThrow(new OHServiceException(new OHExceptionMessage("Database error")));
@@ -208,7 +205,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_TokenExpiredDuringCheck() throws ServletException, IOException {
+	void doFilter_shouldReturnForbidden_whenTokenExpiresDuringCheck() throws ServletException, IOException {
 		MockHttpServletRequest request = requestWithToken("GET", "/patients");
 		when(tokenProvider.getUsernameFromToken(TOKEN)).thenThrow(new ExpiredJwtException(null, null, "JWT expired"));
 
@@ -220,7 +217,7 @@ class MustChangePasswordFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MustChangePassword_UserNotFound() throws ServletException, IOException {
+	void doFilter_shouldContinueChain_whenUserDoesNotExist() throws ServletException, IOException {
 		MockHttpServletRequest request = requestWithToken("GET", "/patients");
 		when(tokenProvider.getUsernameFromToken(TOKEN)).thenReturn(USERNAME);
 

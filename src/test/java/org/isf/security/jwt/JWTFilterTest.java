@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -19,7 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package org.isf.security;
+package org.isf.security.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -31,9 +31,6 @@ import java.io.IOException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 
-import org.isf.security.jwt.JWTFilter;
-import org.isf.security.jwt.TokenProvider;
-import org.isf.security.jwt.TokenValidationResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -65,7 +62,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_ValidToken() throws ServletException, IOException {
+	void doFilter_shouldContinueChain_whenTokenIsValid() throws ServletException, IOException {
 		String validToken = "valid.token";
 		Authentication mockAuthentication = mock(Authentication.class);
 
@@ -81,7 +78,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_ExpiredToken() throws ServletException, IOException {
+	void doFilter_shouldReturnUnauthorized_whenTokenIsExpired() throws ServletException, IOException {
 		String expiredToken = "expired.token";
 		when(tokenProvider.validateToken(expiredToken)).thenReturn(TokenValidationResult.EXPIRED);
 
@@ -93,7 +90,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_MalformedToken() throws ServletException, IOException {
+	void doFilter_shouldReturnBadRequest_whenTokenIsMalformed() throws ServletException, IOException {
 		String malformedToken = "malformed.token";
 		when(tokenProvider.validateToken(malformedToken)).thenReturn(TokenValidationResult.MALFORMED);
 
@@ -105,13 +102,13 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_NoToken() throws ServletException, IOException {
+	void doFilter_shouldContinueChain_whenTokenIsMissing() throws ServletException, IOException {
 		jwtFilter.doFilter(request, response, filterChain);
 		verify(filterChain).doFilter(request, response); // Ensure the filter chain continues even without a token
 	}
 
 	@Test
-	void testDoFilter_InvalidSignatureToken() throws ServletException, IOException {
+	void doFilter_shouldReturnBadRequest_whenSignatureIsInvalid() throws ServletException, IOException {
 		String invalidSignatureToken = "eyJhbGciOiJIUzI1NiJ9.MISSING_PART.HMAC_SIGNATURE";
 		when(tokenProvider.validateToken(invalidSignatureToken)).thenReturn(TokenValidationResult.INVALID_SIGNATURE);
 
@@ -123,7 +120,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_UnsupportedToken() throws ServletException, IOException {
+	void doFilter_shouldReturnBadRequest_whenTokenIsUnsupported() throws ServletException, IOException {
 		String unsupportedToken = "unsupported.token";
 		when(tokenProvider.validateToken(unsupportedToken)).thenReturn(TokenValidationResult.UNSUPPORTED);
 
@@ -135,7 +132,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_EmptyClaimsToken() throws ServletException, IOException {
+	void doFilter_shouldReturnBadRequest_whenClaimsAreEmpty() throws ServletException, IOException {
 		String emptyClaimsToken = "empty.claims.token";
 		when(tokenProvider.validateToken(emptyClaimsToken)).thenReturn(TokenValidationResult.EMPTY_CLAIMS);
 
@@ -147,7 +144,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_UnexpectedResult() throws ServletException, IOException {
+	void doFilter_shouldReturnBadRequest_whenValidationResultIsUnknown() throws ServletException, IOException {
 		String unexpectedToken = "unexpected.token";
 		when(tokenProvider.validateToken(unexpectedToken)).thenAnswer(invocation -> {
 			// Return an unexpected result
@@ -162,7 +159,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_NullValidationResult() throws ServletException, IOException {
+	void doFilter_shouldReturnBadRequest_whenValidationResultIsNull() throws ServletException, IOException {
 		String tokenWithNullValidationResult = "null.validation.token";
 		when(tokenProvider.validateToken(tokenWithNullValidationResult)).thenReturn(null);
 
@@ -174,7 +171,7 @@ class JWTFilterTest {
 	}
 
 	@Test
-	void testDoFilter_ValidButExpiredToken() throws ServletException, IOException {
+	void doFilter_shouldReturnUnauthorized_whenTokenExpiresAfterValidation() throws ServletException, IOException {
 		String validTokenButExpired = "valid.token.but.expired";
 		Authentication mockAuthentication = mock(Authentication.class);
 
