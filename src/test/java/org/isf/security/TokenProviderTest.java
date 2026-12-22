@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -239,9 +239,8 @@ class TokenProviderTest {
 
 	@Test
 	void testGetAuthenticationIgnoresTokenAuthorities() throws Exception {
-		Authentication authentication = new UsernamePasswordAuthenticationToken(
-			"testuser", "password", List.of(new SimpleGrantedAuthority("users.delete"))
-		);
+		Authentication authentication = new UsernamePasswordAuthenticationToken("testuser", "password",
+						List.of(new SimpleGrantedAuthority("users.delete")));
 		mockDatabaseAuthorities("testuser", "patients.read");
 
 		// Generate token
@@ -260,9 +259,7 @@ class TokenProviderTest {
 
 		// Check authorities
 		Collection< ? extends GrantedAuthority> resultAuthorities = authToken.getAuthorities();
-		assertThat(resultAuthorities).extracting(GrantedAuthority::getAuthority)
-			.containsExactly("patients.read")
-			.doesNotContain("users.delete");
+		assertThat(resultAuthorities).extracting(GrantedAuthority::getAuthority).containsExactly("patients.read");
 
 		// Check credentials
 		assertThat(authToken.getCredentials()).isEqualTo(token);
@@ -271,16 +268,12 @@ class TokenProviderTest {
 	@Test
 	void testGetAuthenticationDoesNotRequireAuthoritiesClaim() throws Exception {
 		Key key = extractKeyFromTokenProvider();
-		String token = Jwts.builder()
-			.setSubject("testuser")
-			.signWith(key, SignatureAlgorithm.HS512)
-			.compact();
+		String token = Jwts.builder().setSubject("testuser").signWith(key, SignatureAlgorithm.HS512).compact();
 		mockDatabaseAuthorities("testuser", "patients.read");
 
 		Authentication result = tokenProvider.getAuthentication(token);
 
-		assertThat(result.getAuthorities()).extracting(GrantedAuthority::getAuthority)
-			.containsExactly("patients.read");
+		assertThat(result.getAuthorities()).extracting(GrantedAuthority::getAuthority).containsExactly("patients.read");
 	}
 
 	@Test
@@ -433,6 +426,17 @@ class TokenProviderTest {
 		List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
 		Authentication authentication = new UsernamePasswordAuthenticationToken("testuser", "password", authorities);
 		return authentication;
+	}
+
+	@Test
+	void testGetAuthenticationWithoutPermissions() throws Exception {
+		mockDatabaseAuthorities("testuser");
+		String token = tokenProvider.generateJwtToken(new UsernamePasswordAuthenticationToken("testuser", "password", List.of()), false);
+
+		Authentication result = tokenProvider.getAuthentication(token);
+
+		assertThat(result.isAuthenticated()).isTrue();
+		assertThat(result.getAuthorities()).isEmpty();
 	}
 
 	private void mockDatabaseAuthorities(String username, String... authorityNames) throws Exception {
