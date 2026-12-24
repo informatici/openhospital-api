@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -30,8 +30,12 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.isf.utils.exception.OHServiceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.GenericFilterBean;
 
@@ -39,6 +43,8 @@ import org.springframework.web.filter.GenericFilterBean;
  * Filters incoming requests and installs a Spring Security principal if a header corresponding to a valid user is found.
  */
 public class JWTFilter extends GenericFilterBean {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(JWTFilter.class);
 
 	public static final String AUTHORIZATION_HEADER = "Authorization";
 
@@ -68,8 +74,18 @@ public class JWTFilter extends GenericFilterBean {
 			switch (validationResult) {
 			case VALID:
 				if (!this.tokenProvider.isTokenExpired(jwt)) {
-					Authentication authentication = this.tokenProvider.getAuthentication(jwt);
-					SecurityContextHolder.getContext().setAuthentication(authentication);
+					try {
+						Authentication authentication = this.tokenProvider.getAuthentication(jwt);
+						SecurityContextHolder.getContext().setAuthentication(authentication);
+					} catch (UsernameNotFoundException e) {
+						LOGGER.error("Unable to authenticate the user of the JWT token: {}", e.getMessage());
+						if (e.getCause() instanceof OHServiceException) {
+							sendErrorResponse(httpServletResponse, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "The user of the JWT token cannot be checked.");
+							return;
+						}
+						sendErrorResponse(httpServletResponse, HttpServletResponse.SC_UNAUTHORIZED, "The user of the JWT token cannot be authenticated.");
+						return;
+					}
 				} else {
 					sendErrorResponse(httpServletResponse, HttpServletResponse.SC_UNAUTHORIZED, "JWT token is expired.");
 					return;
