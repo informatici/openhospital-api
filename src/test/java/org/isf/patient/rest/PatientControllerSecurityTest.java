@@ -56,7 +56,7 @@ class PatientControllerSecurityTest {
 
 	@Test
 	@WithMockUser(username = "admin", authorities = {"patients.read", "patients.update", "patients.delete"})
-	void when_delete_personal_data_without_anonymize_authority_then_Forbidden() throws Exception {
+	void anonymizePatient_shouldReturnForbidden_whenUserLacksAnonymizeAuthority() throws Exception {
 		mvc.perform(delete("/patients/{code}/personal-data", 123)).andExpect(status().isForbidden());
 
 		verify(patientBrowserManager, never()).anonymizePatient(anyInt());
@@ -64,7 +64,7 @@ class PatientControllerSecurityTest {
 
 	@Test
 	@WithMockUser(username = "admin", authorities = {"patient.anonymize"})
-	void when_delete_personal_data_with_anonymize_authority_then_OK() throws Exception {
+	void anonymizePatient_shouldReturnOk_whenUserHasAnonymizeAuthority() throws Exception {
 		Patient patient = new Patient();
 		when(patientBrowserManager.getPatientById(123)).thenReturn(patient);
 		when(patientBrowserManager.anonymizePatient(123)).thenReturn(patient);
@@ -76,7 +76,7 @@ class PatientControllerSecurityTest {
 
 	@Test
 	@WithMockUser(username = "admin", authorities = {"patients.read"})
-	void when_get_notes_without_anonymize_authority_then_Forbidden() throws Exception {
+	void getPatientNotes_shouldReturnForbidden_whenUserLacksAnonymizeAuthority() throws Exception {
 		mvc.perform(get("/patients/{code}/notes", 123)).andExpect(status().isForbidden());
 
 		verify(patientBrowserManager, never()).getPatientNotes(anyInt());
@@ -84,7 +84,7 @@ class PatientControllerSecurityTest {
 
 	@Test
 	@WithMockUser(username = "admin", authorities = {"patient.anonymize"})
-	void when_get_notes_with_anonymize_authority_then_OK() throws Exception {
+	void getPatientNotes_shouldReturnOk_whenUserHasAnonymizeAuthority() throws Exception {
 		when(patientBrowserManager.getPatientNotes(123)).thenReturn(List.of(new PatientNote(PatientNote.Source.ADMISSION, 7, null, "Call the son"),
 			new PatientNote(PatientNote.Source.ANAMNESIS, 8, null, "Penicillin", PatientNote.Field.PAT_ALLERGY)));
 

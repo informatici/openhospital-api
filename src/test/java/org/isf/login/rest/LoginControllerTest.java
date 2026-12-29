@@ -109,7 +109,7 @@ class LoginControllerTest {
 	}
 
 	@Test
-	void testAuthenticateUser_Success() throws Exception {
+	void authenticateUser_shouldReturnTokensAndUsername() throws Exception {
 		String username = "testUser";
 		String password = "testPassword";
 		String mockToken = "mockJwtToken";
@@ -140,12 +140,11 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(loginRequest))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testGetPasswordPolicy() throws Exception {
+	void getPasswordPolicy_shouldReturnPolicy() throws Exception {
 		when(userManager.isStrongPasswordEnabled()).thenReturn(true);
 		when(userManager.getPasswordMinLength()).thenReturn(6);
 		when(userManager.getPasswordStrengthRegex()).thenReturn("^(?=.*[0-9]).+$");
@@ -155,12 +154,11 @@ class LoginControllerTest {
 
 		mvc.perform(get("/auth/password-policy"))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testAuthenticateUser_MustChangePassword() throws Exception {
+	void authenticateUser_shouldRequirePasswordChange_whenUserIsFlagged() throws Exception {
 		String username = "testUser";
 		String password = "testPassword";
 		String mockToken = "mockJwtToken";
@@ -191,12 +189,11 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(loginRequest))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testAuthenticateUser_PasswordLeaseExpired() throws Exception {
+	void authenticateUser_shouldRequirePasswordChangeForExpiry_whenPasswordLeaseHasExpired() throws Exception {
 		String username = "testUser";
 		String password = "testPassword";
 		String mockToken = "mockJwtToken";
@@ -228,14 +225,13 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(loginRequest))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	// TODO testAuthenticateUser_Failure
 
 	@Test
-	void testRefreshToken_Success() throws Exception {
+	void refreshToken_shouldReturnNewTokensAndUsername() throws Exception {
 		String refreshToken = "validRefreshToken";
 		String newAccessToken = "newAccessToken";
 		String username = "testUser";
@@ -265,12 +261,11 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(request))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testRefreshToken_MustChangePassword() throws Exception {
+	void refreshToken_shouldRequirePasswordChange_whenUserIsFlagged() throws Exception {
 		String refreshToken = "validRefreshToken";
 		String newAccessToken = "newAccessToken";
 		String username = "testUser";
@@ -299,12 +294,11 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(request))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testRefreshToken_PasswordLeaseExpired() throws Exception {
+	void refreshToken_shouldRequirePasswordChangeForExpiry_whenPasswordLeaseHasExpired() throws Exception {
 		String refreshToken = "validRefreshToken";
 		String newAccessToken = "newAccessToken";
 		String username = "testUser";
@@ -335,12 +329,11 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(request))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testRefreshToken_FlagCheckFails_FailsClosed() throws Exception {
+	void refreshToken_shouldRequirePasswordChangeWithoutReason_whenUserCannotBeRead() throws Exception {
 		String refreshToken = "validRefreshToken";
 		String newAccessToken = "newAccessToken";
 		String username = "testUser";
@@ -367,12 +360,11 @@ class LoginControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(Objects.requireNonNull(UserHelper.asJsonString(request))))
 			.andExpect(status().isOk())
-			.andExpect(content().string(Objects.requireNonNull(expectedJson)))
-			.andReturn();
+			.andExpect(content().string(Objects.requireNonNull(expectedJson)));
 	}
 
 	@Test
-	void testRefreshToken_Invalid() throws Exception {
+	void refreshToken_shouldReturnBadRequest_whenTokenIsInvalid() throws Exception {
 		String invalidRefreshToken = "invalidRefreshToken";
 
 		TokenRefreshRequest request = new TokenRefreshRequest(invalidRefreshToken);
@@ -391,7 +383,7 @@ class LoginControllerTest {
 	}
 
 	@Test
-	void testRefreshToken_JwtException() throws Exception {
+	void refreshToken_shouldReturnErrorMessage_whenValidationThrowsJwtException() throws Exception {
 		String expiredRefreshToken = "expiredRefreshToken";
 
 		TokenRefreshRequest request = new TokenRefreshRequest(expiredRefreshToken);

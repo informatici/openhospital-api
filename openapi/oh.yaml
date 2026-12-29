@@ -2561,6 +2561,54 @@ paths:
                 type: boolean
       security:
       - bearerAuth: []
+  /reports/statistics:
+    post:
+      tags:
+      - Reports
+      summary: Launch a stat report
+      description: "Reports expecting fromdate/todate need inputValues.dateFrom and\
+        \ inputValues.dateTo (yyyy-MM-dd), reports expecting month/year need inputValues.month\
+        \ (1-12) and inputValues.year."
+      operationId: launchStatisticReport
+      parameters:
+      - name: format
+        in: query
+        description: "pdf (default), xlsx or xls"
+        required: false
+        schema:
+          type: string
+          default: pdf
+      - name: lang
+        in: query
+        description: Report language tag (defaults to server language)
+        required: false
+        schema:
+          type: string
+        example: en
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportLauncherDTO"
+        required: true
+      responses:
+        "200":
+          description: Report generated
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            application/vnd.ms-excel:
+              schema:
+                type: string
+                format: binary
+      security:
+      - bearerAuth: []
   /pricesothers:
     get:
       tags:
@@ -3929,6 +3977,14 @@ paths:
       tags:
       - Reports
       operationId: getReportsList
+      parameters:
+      - name: lang
+        in: query
+        description: Report language tag (defaults to server language)
+        required: false
+        schema:
+          type: string
+        example: en
       responses:
         "200":
           description: OK
@@ -3945,10 +4001,29 @@ paths:
       tags:
       - Reports
       operationId: printExamsListPdf
+      parameters:
+      - name: lang
+        in: query
+        description: Report language tag (defaults to server language)
+        required: false
+        schema:
+          type: string
+        example: en
       responses:
         "200":
-          description: OK
+          description: Report generated
           content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Report template or resource bundle not found
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
             application/json:
               schema:
                 type: string
@@ -3960,10 +4035,29 @@ paths:
       tags:
       - Reports
       operationId: printDiseasesListPdf
+      parameters:
+      - name: lang
+        in: query
+        description: Report language tag (defaults to server language)
+        required: false
+        schema:
+          type: string
+        example: en
       responses:
         "200":
-          description: OK
+          description: Report generated
           content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Report template or resource bundle not found
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
             application/json:
               schema:
                 type: string
@@ -7319,11 +7413,11 @@ components:
           type: string
           description: "Flag record deleted, values are 'Y' OR 'N' "
           example: "N"
+        fhu:
+          type: string
         yprog:
           type: integer
           format: int32
-        fhu:
-          type: string
       required:
       - admDate
       - admitted
@@ -8456,6 +8550,59 @@ components:
       - smsNumber
       - smsText
       - smsUser
+    ReportInputValuesDTO:
+      type: object
+      properties:
+        dateFrom:
+          type: string
+          format: date
+          description: "Start of the period, for the reports expecting fromdate/todate"
+          example: 2026-01-01
+        dateTo:
+          type: string
+          format: date
+          description: "End of the period, for the reports expecting fromdate/todate"
+          example: 2026-01-31
+        month:
+          type: integer
+          format: int32
+          description: "Month (1-12), for the reports expecting month/year"
+          example: 10
+        year:
+          type: integer
+          format: int32
+          description: "Year, for the reports expecting month/year"
+          example: 2026
+    ReportLauncherDTO:
+      type: object
+      properties:
+        folder:
+          type: string
+          description: Folder holding the compiled report
+          example: rpt_stat
+        fileName:
+          type: string
+          description: Name of the report file (without extension)
+          example: POI_ByAgeBySex
+        title:
+          type: string
+          description: Localized title of the report
+          example: Patients by age and sex
+          readOnly: true
+        userInputParameters:
+          type: array
+          description: Names of the parameters the user is expected to provide
+          example:
+          - month
+          - year
+          items:
+            type: string
+          readOnly: true
+        inputValues:
+          $ref: "#/components/schemas/ReportInputValuesDTO"
+          description: "Values filled in by the user to launch the report: dateFrom/dateTo\
+            \ for fromdate/todate, month/year for month/year"
+          writeOnly: true
     MovementWardDTO:
       type: object
       properties:
@@ -8578,33 +8725,6 @@ components:
       required:
       - password
       - username
-    ReportLauncherDTO:
-      type: object
-      properties:
-        folder:
-          type: string
-          description: Folder holding the compiled report
-          example: rpt_stat
-          readOnly: true
-        fileName:
-          type: string
-          description: Name of the report file (without extension)
-          example: POI_ByAgeBySex
-          readOnly: true
-        title:
-          type: string
-          description: Localized title of the report
-          example: Patients by age and sex
-          readOnly: true
-        userInputParameters:
-          type: array
-          description: Names of the parameters the user is expected to provide
-          example:
-          - month
-          - year
-          items:
-            type: string
-          readOnly: true
     PriceDTO:
       type: object
       description: Class representing a prices
@@ -8714,7 +8834,8 @@ components:
           description: The note
         field:
           type: string
-          description: "The field of the record that holds the note, only for the anamnesis"
+          description: "The field of the record that holds the note, only for the\
+            \ anamnesis"
           enum:
           - FAMILY_NOTE
           - PAT_CLOSED_NOTE
