@@ -19,7 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package org.isf.security;
+package org.isf.security.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,8 +44,6 @@ import org.isf.OpenHospitalApiApplication;
 import org.isf.menu.manager.UserBrowsingManager;
 import org.isf.permissions.manager.PermissionManager;
 import org.isf.permissions.model.Permission;
-import org.isf.security.jwt.TokenProvider;
-import org.isf.security.jwt.TokenValidationResult;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,7 +80,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGenerateJwtToken() throws NoSuchFieldException, IllegalAccessException {
+	void generateJwtToken_shouldSetSubjectAndAuthorities() throws NoSuchFieldException, IllegalAccessException {
 		Authentication authentication = createAuthentication();
 		Key key = extractKeyFromTokenProvider();
 
@@ -98,7 +96,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGenerateJwtToken_MustChangePassword() {
+	void generateJwtToken_shouldAddMustChangePasswordClaim_whenPasswordMustChange() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token for a user that must change the password (OP-896)
@@ -111,7 +109,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGenerateJwtToken_MustChangePasswordClaimAbsent() {
+	void generateJwtToken_shouldNotAddMustChangePasswordClaim_whenPasswordNeedNotChange() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token for a user that does not need to change the password (OP-896)
@@ -124,7 +122,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGenerateJwtTokenTwoArgsNeverAddsClaim() {
+	void generateJwtToken_shouldNotRequirePasswordChange_whenFlagIsOmitted() {
 		Authentication authentication = createAuthentication();
 
 		// The two arguments overload must never add the claim (OP-896)
@@ -134,7 +132,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testValidateToken_Valid() {
+	void validateToken_shouldReturnValid_whenTokenIsValid() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token
@@ -148,7 +146,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testIsTokenExpired_NotExpired() {
+	void isTokenExpired_shouldReturnFalse_whenExpirationIsInTheFuture() {
 		String validToken = "valid.jwt.token"; // valid token it must contain two dots "."
 
 		// Spy on the real TokenProvider so that the actual code is executed, except the mocked method
@@ -166,7 +164,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testValidateToken_Expired() throws Exception {
+	void validateToken_shouldReturnExpired_whenTokenIsExpired() throws Exception {
 		Key key = extractKeyFromTokenProvider();
 
 		// Create an expired token by setting the expiration date in the past
@@ -185,7 +183,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testValidateToken_Malformed() {
+	void validateToken_shouldReturnMalformed_whenTokenIsMalformed() {
 		String malformedToken = "malformed.token"; // valid token it must contain two dots "."
 
 		// Validate the token using tokenProvider
@@ -195,7 +193,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testValidateToken_InvalidSignature() {
+	void validateToken_shouldReturnInvalidSignature_whenSignatureIsInvalid() {
 		String invalidSignatureToken = "eyJhbGciOiJIUzI1NiJ9.MISSING_PART.HMAC_SIGNATURE";
 
 		// Validate the token using tokenProvider
@@ -205,7 +203,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testValidateToken_Unsupported() throws Exception {
+	void validateToken_shouldReturnUnsupported_whenTokenIsSignedWithRsa() throws Exception {
 		KeyPair keyPair = generateRsaKeyPair("RSA");
 
 		// Create a JWT token signed with RS256 (RSA algorithm) instead of HS512
@@ -221,7 +219,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testValidateToken_EmptyClaims() throws Exception {
+	void validateToken_shouldReturnEmptyClaims_whenClaimsAreEmpty() throws Exception {
 		Key key = extractKeyFromTokenProvider();
 
 		// Create a token with empty claims
@@ -238,7 +236,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetAuthenticationIgnoresTokenAuthorities() throws Exception {
+	void getAuthentication_shouldReturnDatabaseAuthorities_whenTokenHasOthers() throws Exception {
 		Authentication authentication = new UsernamePasswordAuthenticationToken("testuser", "password",
 						List.of(new SimpleGrantedAuthority("users.delete")));
 		mockDatabaseAuthorities("testuser", "patients.read");
@@ -266,7 +264,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetAuthenticationDoesNotRequireAuthoritiesClaim() throws Exception {
+	void getAuthentication_shouldReturnDatabaseAuthorities_whenTokenHasNoAuthorities() throws Exception {
 		Key key = extractKeyFromTokenProvider();
 		String token = Jwts.builder().setSubject("testuser").signWith(key, SignatureAlgorithm.HS512).compact();
 		mockDatabaseAuthorities("testuser", "patients.read");
@@ -277,13 +275,13 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testSetJwtParser() {
+	void setJwtParser_shouldNotThrow() {
 		JwtParser mockJwtParser = mock(JwtParser.class);
 		tokenProvider.setJwtParser(mockJwtParser);
 	}
 
 	@Test
-	void testGetUsernameFromToken() {
+	void getUsernameFromToken_shouldReturnUsername() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token
@@ -294,7 +292,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetAllClaimsFromToken() {
+	void getAllClaimsFromToken_shouldReturnClaimsWithSubject() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token
@@ -306,7 +304,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetExpirationDateFromToken() {
+	void getExpirationDateFromToken_shouldReturnFutureDate() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token
@@ -318,7 +316,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetClaimFromToken() {
+	void getClaimFromToken_shouldReturnRequestedClaim() {
 		Authentication authentication = createAuthentication();
 
 		// Generate token
@@ -332,7 +330,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testIsTokenExpired() throws Exception {
+	void isTokenExpired_shouldReturnTrue_whenTokenIsExpired() throws Exception {
 		Authentication authentication = createAuthentication();
 		Key key = extractKeyFromTokenProvider();
 
@@ -358,7 +356,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGenerateJwtToken_WithRememberMe() {
+	void generateJwtToken_shouldUseRememberMeValidity_whenRememberMeIsTrue() {
 		Authentication authentication = createAuthentication();
 		boolean rememberMe = true;
 
@@ -376,7 +374,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetAuthenticationByUsername() throws OHServiceException, OHException {
+	void getAuthenticationByUsername_shouldReturnNameAndAuthorities() throws OHServiceException, OHException {
 		Authentication authentication = createAuthentication();
 		String username = authentication.getName();
 		Collection< ? extends GrantedAuthority> authorities = authentication.getAuthorities();
@@ -403,7 +401,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGenerateRefreshToken() {
+	void generateRefreshToken_shouldReturnNonEmptyToken() {
 		// Create a mock authentication
 		Authentication authentication = createAuthentication();
 
@@ -429,7 +427,7 @@ class TokenProviderTest {
 	}
 
 	@Test
-	void testGetAuthenticationWithoutPermissions() throws Exception {
+	void getAuthentication_shouldReturnNoAuthorities_whenUserHasNoPermissions() throws Exception {
 		mockDatabaseAuthorities("testuser");
 		String token = tokenProvider.generateJwtToken(new UsernamePasswordAuthenticationToken("testuser", "password", List.of()), false);
 
