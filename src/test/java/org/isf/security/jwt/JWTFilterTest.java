@@ -24,6 +24,7 @@ package org.isf.security.jwt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -31,6 +32,8 @@ import java.io.IOException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 
+import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.exception.model.OHExceptionMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -39,6 +42,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 class JWTFilterTest {
 
@@ -75,6 +79,37 @@ class JWTFilterTest {
 		jwtFilter.doFilter(request, response, filterChain);
 
 		verify(filterChain).doFilter(request, response); // Ensure the filter chain continues
+	}
+
+	@Test
+	void doFilter_shouldReturnUnauthorized_whenUserIsDeleted() throws ServletException, IOException {
+		String validToken = "valid.token";
+		when(tokenProvider.validateToken(validToken)).thenReturn(TokenValidationResult.VALID);
+		when(tokenProvider.isTokenExpired(validToken)).thenReturn(false);
+		when(tokenProvider.getAuthentication(validToken)).thenThrow(new UsernameNotFoundException("deleted was not found."));
+
+		request.addHeader(JWTFilter.AUTHORIZATION_HEADER, "Bearer " + validToken);
+
+		jwtFilter.doFilter(request, response, filterChain);
+
+		assertThat(response.getStatus()).isEqualTo(401);
+		verifyNoInteractions(filterChain);
+	}
+
+	@Test
+	void doFilter_shouldReturnServiceUnavailable_whenDatabaseFails() throws ServletException, IOException {
+		String validToken = "valid.token";
+		OHServiceException databaseFailure = new OHServiceException(new OHExceptionMessage("database not available"));
+		when(tokenProvider.validateToken(validToken)).thenReturn(TokenValidationResult.VALID);
+		when(tokenProvider.isTokenExpired(validToken)).thenReturn(false);
+		when(tokenProvider.getAuthentication(validToken)).thenThrow(new UsernameNotFoundException("authentication failed.", databaseFailure));
+
+		request.addHeader(JWTFilter.AUTHORIZATION_HEADER, "Bearer " + validToken);
+
+		jwtFilter.doFilter(request, response, filterChain);
+
+		assertThat(response.getStatus()).isEqualTo(503);
+		verifyNoInteractions(filterChain);
 	}
 
 	@Test
